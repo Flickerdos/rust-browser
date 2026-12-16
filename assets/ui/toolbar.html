@@ -115,6 +115,8 @@
   #shield svg { color: var(--accent); }
   #shield.off { border-color: color-mix(in srgb, var(--border) 80%, transparent); background: color-mix(in srgb, var(--bg3) 55%, transparent); }
   #shield.off svg { color: var(--dim); }
+  #shield.nocount { padding: 0 9px; }
+  .tb-hide { display: none !important; }
   /* фиксированная ширина: рост числа не сдвигает адресную строку */
   #shield .n { display: inline-block; min-width: 3.2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
   #shield .n.bump { animation: bump .3s var(--ease); }
@@ -389,6 +391,12 @@
     lastBlocked = s.tabBlocked;
     $('shield').classList.toggle('off', !s.enabled);
     $('shield').classList.toggle('nocount', !!s.hideBlocked);
+    // Видимость кнопок панели из appearance.toolbarButtons (конфиг rustbrowser).
+    if (Array.isArray(s.toolbar)) {
+      const set = new Set(s.toolbar);
+      const map = { back: 'back', forward: 'fwd', reload: 'reload', home: 'home', shield: 'shield', downloads: 'dl', menu: 'menu' };
+      for (const k in map) { const el = $(map[k]); if (el) el.classList.toggle('tb-hide', !set.has(k)); }
+    }
     $('shield').title = s.enabled
       ? (s.hideBlocked ? 'Блокировщик включён' : `Заблокировано: ${s.tabBlocked} на вкладке, ${s.totalBlocked} всего`) +
         `\nФильтры: ${s.filters}\nКлик — защита этого сайта и выбор элемента`

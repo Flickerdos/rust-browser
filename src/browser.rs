@@ -22,7 +22,8 @@ use wry::{
 };
 
 use crate::{
-    adblocker::{AdBlocker, FILTER_LISTS, FilterStatus},
+    adblocker::{AdBlocker, FilterStatus},
+    config::{BrowserConfig, ConfigStore},
     downloads::{Downloads, Snapshot as DownloadSnapshot},
     passwords::{SaveCheck, Vault, origin_of},
     settings::{Settings, SharedFlag},
@@ -146,6 +147,8 @@ pub struct Browser {
     blocker: AdBlocker,
     filters: UnboundedSender<FilterCmd>,
     settings: Settings,
+    config_store: Arc<ConfigStore>,
+    config: Arc<BrowserConfig>,
     library: Library,
     force_https: SharedFlag,
     total_blocked: u64,
@@ -203,6 +206,16 @@ fn hex_rgba(hex: &str) -> (u8, u8, u8, u8) {
     (p(1), p(3), p(5), 255)
 }
 
+/// Старые якоря страницы настроек → разделы нового 12-раздельного UI.
+fn settings_section(section: &str) -> &str {
+    match section {
+        "memory" => "tabs",
+        "general" => "startup",
+        "adblock" => "privacy",
+        other => other,
+    }
+}
+
 impl Browser {
     pub fn new(
         window: Window,
@@ -210,8 +223,10 @@ impl Browser {
         blocker: AdBlocker,
         filters: UnboundedSender<FilterCmd>,
         settings: Settings,
+        config_store: Arc<ConfigStore>,
         launch: Launch,
     ) -> wry::Result<Self> {
+        let config = config_store.snapshot();
         let mut web_context = WebContext::new(Some(launch.profile_dir.clone()));
         let library = Library::load(launch.private);
         let downloads = if launch.private {
@@ -223,7 +238,7 @@ impl Browser {
         let toolbar = {
             let proxy = proxy.clone();
             let bounds = Self::toolbar_rect(&window, settings.toolbar_height());
-            Self::builder(&mut web_context, &launch, &settings, &window)
+            Self::builder(&mut web_context, &launch, &settings, &config, &window)
                 .with_url(ui::internal_url("toolbar"))
                 .with_bounds(bounds)
                 .with_ipc_handler(move |req| {
@@ -253,6 +268,8 @@ impl Browser {
             force_https: SharedFlag::new(settings.force_https),
             dnt_flag: SharedFlag::new(settings.dnt_active()),
             settings,
+            config_store,
+            config,
             library,
             total_blocked: 0,
             filter_status: "встроенные правила".into(),
@@ -351,9 +368,9 @@ impl Browser {
     }
 
     /// Общий билдер: один профиль, одинаковые аргументы движка, протокол rb://, тема.
-    fn builder<'a>(ctx: &'a mut WebContext, launch: &Launch, s: &Settings, window: &Window) -> WebViewBuilder<'a> {
+    fn builder<'a>(ctx: &'a mut WebContext, launch: &Launch, s: &Settings, cfg: &BrowserConfig, window: &Window) -> WebViewBuilder<'a> {
         let os_dark = window.theme() == WinTheme::Dark;
-        let bg = s.theme_vars(os_dark)["bg"].as_str().unwrap_or("#1c1b22").to_string();
+        let bg = cfg.theme_vars(os_dark)["bg"].as_str().unwrap_or("#1c1b22").to_string();
         let page_theme = match s.page_theme.as_str() {
             "dark" => Theme::Dark,
             "light" => Theme::Light,
@@ -363,6 +380,7 @@ impl Browser {
             .with_additional_browser_args(&launch.browser_args)
             .with_https_scheme(true)
             .with_theme(page_theme)
+            .with_transparent(true)
             .with_background_color(hex_rgba(&bg))
             .with_incognito(launch.private)
             .with_custom_protocol("rb".into(), |_id, req| ui::serve(req))
@@ -387,12 +405,13 @@ impl Browser {
     }
 
     fn theme_js(&self) -> String {
-        format!("window.__theme && window.__theme({})", self.settings.theme_vars(self.os_dark()))
+        format!("window.__theme && window.__theme({})", self.config.theme_vars(self.os_dark()))
     }
 
     fn apply_window_theme(&self) {
-        let dark = self.settings.is_dark(self.os_dark());
+        let dark = self.config.appearance.is_dark(self.os_dark());
         self.window.set_theme(Some(if dark { WinTheme::Dark } else { WinTheme::Light }));
+        crate::glass::apply(self.window.hwnd(), &self.config.appearance.glass, dark);
     }
 
     // ================================================================ вкладки
@@ -409,7 +428,7 @@ impl Browser {
             BackgroundThrottlingPolicy::Throttle
         };
 
-        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.window)
+        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.config, &self.window)
             .with_url(url)
             .with_bounds(bounds)
             .with_visible(false)
@@ -769,6 +788,7 @@ impl Browser {
 
     /// Открыть внутреннюю страницу (настройки, журнал) — переиспользует уже открытую.
     fn open_internal(&mut self, page: &str, section: Option<&str>) {
+        let section = section.map(|s| if page == "settings" { settings_section(s) } else { s });
         let url = match section {
             Some(s) if !s.is_empty() => format!("{}#{s}", ui::internal_url(page)),
             _ => ui::internal_url(page),
@@ -920,7 +940,7 @@ impl Browser {
             size: WryLogicalSize::new(width, height).into(),
         };
         let proxy = self.proxy.clone();
-        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.window)
+        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.config, &self.window)
             .with_url(ui::internal_url(page))
             .with_bounds(rect)
             .with_ipc_handler(move |req| {
@@ -956,7 +976,7 @@ impl Browser {
         }
         let proxy = self.proxy.clone();
         let rect = self.downloads_rect();
-        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.window)
+        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.config, &self.window)
             .with_url(ui::internal_url("downloads"))
             .with_bounds(rect)
             .with_ipc_handler(move |req| {
@@ -1103,7 +1123,7 @@ impl Browser {
         self.close_downloads_panel();
         let proxy = self.proxy.clone();
         let rect = self.menu_rect();
-        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.window)
+        let built = Self::builder(&mut self.web_context, &self.launch, &self.settings, &self.config, &self.window)
             .with_url(ui::internal_url("menu"))
             .with_bounds(rect)
             .with_ipc_handler(move |req| {
@@ -1386,7 +1406,8 @@ impl Browser {
             "favorite": self.library.is_favorite(url),
             "tabBlocked": cur.map(|t| t.blocked).unwrap_or(0),
             "totalBlocked": self.total_blocked,
-            "hideBlocked": self.settings.hide_blocked_count,
+            "hideBlocked": self.config.privacy.hide_blocked_count,
+            "toolbar": self.config.appearance.toolbar_buttons,
             "enabled": cur.is_some_and(|t| self.blocker.active_for(&t.url) || ui::is_internal(&t.url)) && self.blocker.is_enabled(),
             "siteOff": cur.is_some_and(|t| self.blocker.is_enabled() && !ui::is_internal(&t.url) && !self.blocker.active_for(&t.url)),
             "filters": self.filter_status,
@@ -1426,8 +1447,10 @@ impl Browser {
         };
         match page {
             "settings" => json!({
-                "settings": self.settings,
-                "lists": FILTER_LISTS.iter().map(|l| json!({"id": l.id, "title": l.title})).collect::<Vec<_>>(),
+                "config": self.config,
+                "theme": self.config.theme_vars(self.os_dark()),
+                "status": self.settings_status(),
+                "version": env!("CARGO_PKG_VERSION"),
                 "section": section,
             }),
             "history" => json!({ "history": self.library.history }),
@@ -1790,9 +1813,14 @@ impl Browser {
                 match res {
                     Ok(name) => {
                         self.settings.wallpaper = "custom".into();
-                        self.settings.wallpaper_file = name;
+                        self.settings.wallpaper_file = name.clone();
                         self.settings.wallpaper_url.clear();
                         self.settings.save();
+                        let patch = json!({ "appearance": { "wallpaperFile": name, "wallpaperUrl": "" }, "startup": { "newtab": { "background": "wallpaper" } } });
+                        if let Some(next) = self.config_store.apply_patch(&patch) {
+                            self.config_store.save(&next);
+                            self.config = next;
+                        }
                         crate::wallpaper::activate(&self.settings.wallpaper_file);
                         self.apply_window_theme();
                         self.refresh_internal_pages();
@@ -1866,7 +1894,7 @@ impl Browser {
             "siteOn": self.blocker.active_for(&tab.url),
             "tabBlocked": tab.blocked,
             "totalBlocked": self.total_blocked,
-            "hideBlocked": self.settings.hide_blocked_count,
+            "hideBlocked": self.config.privacy.hide_blocked_count,
             "filters": self.filter_status,
         });
         self.show_popup("shield", data, 320.0, 268.0);
@@ -2069,10 +2097,47 @@ impl Browser {
             }
             "init" => {
                 let (Some(id), Some(p)) = (from_tab, ui::internal_page(page)) else { return false };
-                let data = self.page_data(p, msg["section"].as_str());
+                let section = msg["section"].as_str().map(|s| if p == "settings" { settings_section(s) } else { s });
+                let data = self.page_data(p, section);
                 let status = if p == "settings" { format!(";window.__status({})", self.settings_status()) } else { String::new() };
                 if let Some(w) = self.tab_view(id) {
                     let _ = w.evaluate_script(&format!("{};window.__init({data}){status}", self.theme_js()));
+                }
+            }
+            "cfgPatch" if ui::internal_page(page) == Some("settings") => {
+                let old_file = self.config.appearance.wallpaper_file.clone();
+                let old_url = self.config.appearance.wallpaper_url.clone();
+                if let Some(next) = self.config_store.apply_patch(&msg["patch"]) {
+                    if self.config_store.save(&next) {
+                        self.config = next;
+                        if self.settings.hide_blocked_count != self.config.privacy.hide_blocked_count {
+                            self.settings.hide_blocked_count = self.config.privacy.hide_blocked_count;
+                            self.settings.save();
+                        }
+                        let cfg = &self.config;
+                        let file = cfg.appearance.wallpaper_file.clone();
+                        let url = cfg.appearance.wallpaper_url.clone();
+                        if old_file != file || old_url != url {
+                            if file.is_empty() {
+                                crate::wallpaper::clear();
+                            } else if old_file != file || old_url != url {
+                                crate::wallpaper::activate(&file);
+                            }
+                            if file.is_empty() && url.is_empty() {
+                                self.settings.wallpaper = "aurora".into();
+                                self.settings.wallpaper_file.clear();
+                                self.settings.wallpaper_url.clear();
+                            } else {
+                                self.settings.wallpaper = "custom".into();
+                                self.settings.wallpaper_file = file.to_string();
+                                self.settings.wallpaper_url = url.to_string();
+                            }
+                            self.settings.save();
+                        }
+                        self.apply_window_theme();
+                        self.refresh_internal_pages();
+                        self.state_dirty = true;
+                    }
                 }
             }
             "status" => {
@@ -2250,6 +2315,11 @@ impl Browser {
                     return true;
                 }
                 self.menu_action(&name);
+            }
+            "action" if ui::internal_page(page) == Some("settings") => {
+                if msg["action"].as_str() == Some("openReleases") {
+                    self.open_tab("https://github.com/Flickerdos/rust-browser/releases/latest");
+                }
             }
             "zoom" => self.set_zoom(msg["delta"].as_i64().unwrap_or(0) as i32),
             "shortcut" => match msg["key"].as_str().unwrap_or("") {

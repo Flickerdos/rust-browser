@@ -412,6 +412,7 @@ impl Settings {
     }
 
     /// Тёмная ли итоговая тема интерфейса.
+    #[allow(dead_code)]
     pub fn is_dark(&self, os_dark: bool) -> bool {
         match self.theme.as_str() {
             "light" => false,
@@ -421,6 +422,7 @@ impl Settings {
     }
 
     /// CSS-переменные темы для всех внутренних страниц.
+    #[allow(dead_code)]
     pub fn theme_vars(&self, os_dark: bool) -> Value {
         // (bg, bg2, bg3, fg, dim, border)
         let p = match self.theme.as_str() {

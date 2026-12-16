@@ -6,7 +6,9 @@ compile_error!("Rust Browser собирается только под Windows: �
 
 mod adblocker;
 mod browser;
+mod config;
 mod downloads;
+mod glass;
 mod passwords;
 mod redirects;
 mod scriptlets;
@@ -20,13 +22,14 @@ use std::{path::PathBuf, time::Duration};
 
 use adblocker::AdBlocker;
 use browser::{Browser, FilterCmd, Launch, UserEvent};
+use config::ConfigStore;
 use settings::Settings;
 use tao::{
     dpi::{LogicalSize, PhysicalSize},
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoop, EventLoopBuilder},
-    platform::windows::{IconExtWindows, WindowBuilderExtWindows},
-    window::{Icon, Window, WindowBuilder},
+    platform::windows::{IconExtWindows, WindowBuilderExtWindows, WindowExtWindows},
+    window::{Icon, Theme as TaoTheme, Window, WindowBuilder},
 };
 
 /// Как часто проверять фоновые вкладки (заморозка/выгрузка) и сохранять журнал.
@@ -109,8 +112,25 @@ fn main() -> wry::Result<()> {
     }
 
     let settings = Settings::load();
-    if settings.wallpaper == "custom" && settings.wallpaper_url.trim().is_empty() && !settings.wallpaper_file.is_empty() {
-        wallpaper::activate(&settings.wallpaper_file);
+    let config_store = ConfigStore::load(data_dir().join("config.json"));
+    // Миграция старых настроек (settings.json) в единый конфиг.
+    {
+        let snap = config_store.snapshot();
+        if snap.appearance.wallpaper_file.is_empty() && snap.appearance.wallpaper_url.is_empty() && settings.wallpaper == "custom" {
+            let patch = serde_json::json!({ "appearance": { "wallpaperFile": settings.wallpaper_file.clone(), "wallpaperUrl": settings.wallpaper_url.clone() } });
+            if let Some(next) = config_store.apply_patch(&patch) {
+                let _ = config_store.save(&next);
+                crate::wallpaper::activate(&next.appearance.wallpaper_file);
+            }
+        } else if !snap.appearance.wallpaper_file.is_empty() {
+            crate::wallpaper::activate(&snap.appearance.wallpaper_file);
+        }
+        if settings.hide_blocked_count && !snap.privacy.hide_blocked_count {
+            let patch = serde_json::json!({ "privacy": { "hideBlockedCount": true } });
+            if let Some(next) = config_store.apply_patch(&patch) {
+                let _ = config_store.save(&next);
+            }
+        }
     }
 
     // Профиль: обычный общий, приватный — свой временный (InPrivate, без следов на диске).
@@ -148,6 +168,10 @@ fn main() -> wry::Result<()> {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = build_window(&event_loop, private);
+    {
+        let cfg = config_store.snapshot();
+        glass::apply(window.hwnd(), &cfg.appearance.glass, cfg.appearance.is_dark(window.theme() == TaoTheme::Dark));
+    }
     let blocker = AdBlocker::new(settings.adblock);
     blocker.set_disabled_sites(&settings.adblock_disabled_sites);
 
@@ -215,7 +239,7 @@ fn main() -> wry::Result<()> {
     let restore_session = !args.iter().any(|a| a == "--new-window");
 
     let launch = Launch { private, browser_args, profile_dir: profile_dir.clone(), restore_session, open_urls };
-    let mut browser = match Browser::new(window, proxy, blocker, filter_tx, settings, launch) {
+    let mut browser = match Browser::new(window, proxy, blocker, filter_tx, settings, config_store, launch) {
         Ok(b) => b,
         Err(e) => {
             // Раньше окно просто молча закрывалось — теперь объясняем, что случилось.
