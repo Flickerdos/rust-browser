@@ -3,6 +3,8 @@
 Лёгкий браузер на Rust: `tao` (окно) + `wry` (системный WebView2) + `adblock` (движок Brave) со списками и скриптлетами uBlock Origin.
 `rust_browser.exe` — около 4 МБ.
 
+Скачать: [последний релиз](https://github.com/Flickerdos/rust-browser/releases/latest) · OTA-манифест: <https://flickerdos.github.io/rust-browser/latest.json>
+
 ## Структура
 
 ```
