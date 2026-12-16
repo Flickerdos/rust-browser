@@ -1,0 +1,6 @@
+{
+    "version":  "0.6.0",
+    "url":  "https://github.com/Flickerdos/rust-browser/releases/download/v0.6.0/rust_browser.exe",
+    "sha256":  "032fd2db505517a8ea1df192a05d8a0aafe2d2071e9f769ef4b578214f2e8229",
+    "notes":  "Панель загрузок, своя картинка фона, обновлённый интерфейс"
+}
