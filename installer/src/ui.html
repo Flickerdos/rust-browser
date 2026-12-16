@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<style>
+  :root { --bg:#1c1b22; --bg2:#2b2a33; --bg3:#3a3944; --fg:#fbfbfe; --dim:#a8a8b3; --border:#45444f; --accent:#7c6cff; --ease:cubic-bezier(.2,.8,.2,1); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; user-select: none; }
+  body { background: radial-gradient(700px 400px at 0% 0%, #4f46e555, transparent 60%), radial-gradient(600px 400px at 100% 100%, #06b6d433, transparent 60%), var(--bg);
+    color: var(--fg); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 16px; padding: 30px 34px 10px; animation: rise .5s var(--ease); }
+  .logo { width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(135deg, #4f8cff, #de5c28); display: grid; place-items: center;
+    box-shadow: 0 10px 30px rgba(79,140,255,.35); }
+  .logo svg { width: 34px; height: 34px; }
+  h1 { font-size: 24px; font-weight: 600; letter-spacing: -.3px; }
+  .ver { color: var(--dim); font-size: 13px; }
+  main { flex: 1; padding: 14px 34px; overflow: auto; }
+  .page { display: none; animation: rise .35s var(--ease); }
+  .page.on { display: block; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .lead { color: var(--dim); margin-bottom: 18px; }
+  .card { background: color-mix(in srgb, var(--bg2) 85%, transparent); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
+  .row + .row { border-top: 1px solid color-mix(in srgb, var(--border) 40%, transparent); }
+  .row .t { flex: 1; } .row small { display: block; color: var(--dim); font-size: 12px; }
+  input[type=text] { width: 100%; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: 13px Consolas, monospace; outline: none; }
+  input[type=text]:focus { border-color: var(--accent); }
+  .sw { position: relative; width: 38px; height: 22px; flex: none; }
+  .sw input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+  .sw span { position: absolute; inset: 0; border-radius: 11px; background: var(--bg3); border: 1px solid var(--border); transition: background .2s; }
+  .sw span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: transform .2s var(--ease), background .2s; }
+  .sw input:checked + span { background: var(--accent); border-color: transparent; }
+  .sw input:checked + span::after { transform: translateX(16px); background: #fff; }
+  footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 34px 26px; }
+  button { height: 38px; padding: 0 20px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg2); color: var(--fg); font: 14px "Segoe UI", sans-serif; transition: filter .15s, transform .1s; }
+  button:hover { filter: brightness(1.15); } button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; min-width: 140px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--bg3); overflow: hidden; margin: 26px 0 12px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #06b6d4); border-radius: 4px; transition: width .35s var(--ease); }
+  #step { color: var(--dim); }
+  .done { text-align: center; padding-top: 10px; }
+  .done .ok { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; background: #22c55e22; display: grid; place-items: center; animation: pop .4s var(--ease); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  .done h2 { font-size: 20px; margin-bottom: 6px; }
+  .err { color: #ff8b8b; margin-top: 10px; white-space: pre-wrap; }
+</style></head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3l7 2.6v5.6c0 4.4-3 7.6-7 8.8-4-1.2-7-4.4-7-8.8V5.6z" fill="#fff"/><path d="M10 8.5h2.6a2 2 0 0 1 0 4H10m0-4v7m2.4-3 2 3" stroke="#283c78" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div><h1>Rust Browser</h1><div class="ver" id="ver"></div></div>
+</header>
+<main>
+  <section class="page on" id="p-setup">
+    <p class="lead" id="lead">Быстрый браузер с блокировщиком рекламы. Установка займёт несколько секунд и не требует прав администратора.</p>
+    <div class="card">
+      <div class="row"><div class="t">Папка установки<input type="text" id="dir" spellcheck="false" style="margin-top:8px"></div></div>
+      <div class="row"><div class="t">Ярлык на рабочем столе</div><label class="sw"><input type="checkbox" id="desktop" checked><span></span></label></div>
+      <div class="row"><div class="t">Зарегистрировать как браузер<small>Появится в «Приложения по умолчанию», ссылки можно будет открывать в Rust Browser</small></div>
+        <label class="sw"><input type="checkbox" id="register" checked><span></span></label></div>
+      <div class="row"><div class="t">Запустить после установки</div><label class="sw"><input type="checkbox" id="launch" checked><span></span></label></div>
+    </div>
+  </section>
+  <section class="page" id="p-progress">
+    <p class="lead">Устанавливаю…</p>
+    <div class="bar"><i id="bar"></i></div>
+    <div id="step"></div>
+    <div class="err" id="err"></div>
+  </section>
+  <section class="page done" id="p-done">
+    <div class="ok"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#22c55e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+    <h2>Готово!</h2>
+    <p class="lead" id="donetext">Rust Browser установлен. Ярлык — в меню «Пуск».</p>
+  </section>
+</main>
+<footer>
+  <button id="cancel">Отмена</button>
+  <button id="default" style="display:none">Сделать браузером по умолчанию</button>
+  <button class="primary" id="go">Установить</button>
+</footer>
+<script>
+  const send = (o) => window.ipc.postMessage(JSON.stringify(o));
+  const $ = (id) => document.getElementById(id);
+  const show = (id) => document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === id));
+  let stage = 'setup';
+  $('cancel').onclick = () => send({ cmd: 'close' });
+  $('default').onclick = () => send({ cmd: 'defaultBrowser' });
+  $('go').onclick = () => {
+    if (stage === 'setup' || stage === 'error') {
+      stage = 'progress'; show('p-progress'); $('err').textContent = '';
+      $('go').disabled = true; $('cancel').disabled = true;
+      send({ cmd: 'install', dir: $('dir').value, desktop: $('desktop').checked, register: $('register').checked, launch: $('launch').checked });
+    } else if (stage === 'done') send({ cmd: 'finish' });
+  };
+  window.__init = (d) => {
+    $('ver').textContent = 'Версия ' + d.version + (d.installed ? ' · найдена установленная версия — будет обновлена' : '');
+    $('dir').value = d.dir;
+    if (d.installed) $('go').textContent = 'Обновить';
+  };
+  window.__progress = (pct, text) => { $('bar').style.width = pct + '%'; $('step').textContent = text; };
+  window.__error = (text) => {
+    stage = 'error'; $('err').textContent = text; $('go').disabled = false; $('cancel').disabled = false; $('go').textContent = 'Повторить';
+  };
+  window.__done = (d) => {
+    stage = 'done'; show('p-done');
+    $('donetext').textContent = 'Rust Browser установлен в ' + d.dir + '. Ярлык — в меню «Пуск»' + (d.desktop ? ' и на рабочем столе.' : '.');
+    $('go').disabled = false; $('go').textContent = d.launch ? 'Запустить и закрыть' : 'Закрыть';
+    $('cancel').style.display = 'none';
+    if (d.register) $('default').style.display = '';
+  };
+  document.addEventListener('DOMContentLoaded', () => send({ cmd: 'ready' }));
+</script>
+</body></html>

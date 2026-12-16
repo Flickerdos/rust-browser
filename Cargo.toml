@@ -1,0 +1,39 @@
+[package]
+name = "rust_browser"
+version = "0.6.0"
+edition = "2024"
+description = "Лёгкий браузер на Rust (wry/WebView2) со встроенным блокировщиком рекламы"
+build = "build.rs"
+
+[dependencies]
+# Движок блокировки Brave. Без "single-thread", чтобы Engine был Send + Sync
+# и собирался в фоновом потоке, не блокируя запуск окна.
+adblock = { version = "0.13.6", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+base64 = "0.23.1"
+dirs = "7.0.0"
+# Только rustls (без OpenSSL) — меньше .exe и никаких системных DLL.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tao = "0.38.0"
+tokio = { version = "1.54.1", default-features = false, features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+# devtools — чтобы «Инструменты разработчика» (F12) работали и в release-сборке.
+wry = { version = "0.58.2", features = ["devtools"] }
+
+# Прямой доступ к WebView2 для перехвата ВСЕХ сетевых запросов (картинки, скрипты, XHR...)
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39.1"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Security", "Win32_Security_Cryptography", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Com"] }
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3.0.12"
+
+[profile.release]
+opt-level = "z"      # минимальный размер
+lto = true           # полная link-time оптимизация
+codegen-units = 1    # лучше оптимизация ценой времени сборки
+strip = true         # без отладочных символов
+panic = "abort"      # без раскрутки стека — меньше кода
+
+[workspace]
+members = ["installer"]

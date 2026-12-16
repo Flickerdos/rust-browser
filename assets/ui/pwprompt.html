@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; user-select: none; background: var(--bg2); }
+  .box { height: 100%; padding: 16px 18px; border: 1px solid var(--border); border-radius: 0 0 12px 12px; animation: rb-rise var(--mid) var(--ease); }
+  h3 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  h3 .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--fg); }
+  .site { color: var(--dim); margin: 0 0 12px 40px; word-break: break-all; }
+  .acc { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 9px; background: var(--bg); margin-bottom: 14px; }
+  .acc b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acc span { color: var(--dim); margin-left: auto; letter-spacing: 2px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; }
+  .never { margin-right: auto; background: none; border: none; color: var(--dim); padding: 0 4px; }
+  .never:hover { color: var(--fg); text-decoration: underline; }
+  #pick { display: none; max-height: 240px; overflow-y: auto; }
+  .pick #pick { display: block; }
+  .pick .acc, .pick .row { display: none; }
+  #pick button { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 12px; margin-bottom: 4px; border: none; border-radius: 9px;
+    background: var(--bg); color: var(--fg); text-align: left; transition: background var(--fast); }
+  #pick button:hover { background: var(--bg3); }
+  #pick button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style></head>
+<body>
+<div class="box">
+  <h3><span class="ic" id="ic"></span><span id="title">Сохранить пароль?</span></h3>
+  <div class="site" id="site"></div>
+  <div id="pick"></div>
+  <div class="acc"><b id="user"></b><span>••••••••</span></div>
+  <div class="row">
+    <button class="never" id="never">Никогда для этого сайта</button>
+    <button class="btn" id="later">Не сейчас</button>
+    <button class="btn primary" id="save">Сохранить</button>
+  </div>
+</div>
+<script>
+  const { send, icon } = window.rb;
+  const $ = (id) => document.getElementById(id);
+  $('ic').innerHTML = icon('key');
+  $('save').onclick = () => send({ cmd: 'pwDecision', decision: 'save' });
+  $('later').onclick = () => send({ cmd: 'pwDecision', decision: 'later' });
+  $('never').onclick = () => send({ cmd: 'pwDecision', decision: 'never' });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('later').click(); if (e.key === 'Enter' && !document.body.classList.contains('pick')) $('save').click(); });
+  window.__prompt = (d) => {
+    if (d.mode === 'pick') {
+      // Выбор аккаунта для входа: пароль подставит браузер после клика здесь.
+      document.body.classList.add('pick');
+      $('title').textContent = 'Войти как…';
+      $('site').textContent = d.site;
+      const box = $('pick');
+      box.textContent = '';
+      for (const name of d.accounts || []) {
+        const b = document.createElement('button');
+        b.innerHTML = icon('key');
+        const s = document.createElement('span');
+        s.textContent = name || '(без имени пользователя)';
+        b.appendChild(s);
+        b.onclick = () => send({ cmd: 'pwPick', username: name });
+        box.appendChild(b);
+      }
+      return;
+    }
+    $('title').textContent = d.update ? 'Обновить сохранённый пароль?' : 'Сохранить пароль?';
+    $('save').textContent = d.update ? 'Обновить' : 'Сохранить';
+    $('site').textContent = d.site;
+    $('user').textContent = d.username || '(без имени пользователя)';
+  };
+  document.addEventListener('DOMContentLoaded', () => send({ cmd: 'ready' }));
+</script>
+</body></html>

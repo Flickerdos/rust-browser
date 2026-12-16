@@ -1,0 +1,6 @@
+/dist/
+/target/
+*.exe
+*.pdb
+*.ilk
+*.log

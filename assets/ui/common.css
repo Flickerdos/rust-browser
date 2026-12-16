@@ -1,0 +1,61 @@
+/* Общие стили всех внутренних страниц Rust Browser. Цвета приходят из Rust (window.__theme). */
+:root {
+  --bg: #0e1016; --bg2: #171a24; --bg3: #242938; --fg: #f1f3fb; --dim: #9aa2b8; --border: #2d3347;
+  --accent: #7c6cff; --wallpaper: none;
+  --radius: 12px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --fast: 140ms; --mid: 220ms;
+  color-scheme: dark;
+}
+:root.light { color-scheme: light; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--fg); font: 13.5px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: default; }
+::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--border); background-clip: padding-box; border: 2px solid transparent; }
+::-webkit-scrollbar-track { background: transparent; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
+
+/* Анимации можно выключить в настройках */
+:root.noanim *, :root.noanim *::before, :root.noanim *::after { transition: none !important; animation: none !important; }
+@keyframes rb-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rb-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes rb-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes rb-spin { to { transform: rotate(360deg); } }
+
+/* Кнопки */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 14px; border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg3) 55%, var(--bg2)); border-radius: 9px; font-weight: 500;
+  transition: background var(--fast), border-color var(--fast), transform var(--fast), box-shadow var(--fast); }
+.btn:hover { background: var(--bg3); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, #fff) 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 82%, #000) 100%);
+  border-color: transparent; color: #fff; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: #ff8b8b; border-color: color-mix(in srgb, #ff6b6b 40%, transparent); background: color-mix(in srgb, #ff6b6b 10%, var(--bg2)); }
+.btn.danger:hover { background: color-mix(in srgb, #ff6b6b 18%, var(--bg2)); }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; background: none; border-radius: 9px;
+  color: var(--fg); transition: background var(--fast), color var(--fast), transform var(--fast); }
+.icon-btn:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.icon-btn:active { transform: scale(.92); }
+.icon-btn:disabled { opacity: .35; pointer-events: none; }
+
+/* Поля */
+.input, select.input { height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 82%, var(--bg2)); outline: none;
+  transition: border-color var(--fast), box-shadow var(--fast), background var(--fast); }
+.input:hover { border-color: color-mix(in srgb, var(--accent) 28%, var(--border)); }
+.input:focus { border-color: var(--accent); background: var(--bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* Переключатель */
+.switch { position: relative; width: 38px; height: 22px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.switch span { position: absolute; inset: 0; border-radius: 11px; background: var(--bg3); border: 1px solid var(--border); transition: background var(--mid) var(--ease), border-color var(--mid); }
+.switch span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim);
+  transition: transform var(--mid) var(--ease), background var(--mid); }
+.switch input:checked + span { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent)); border-color: transparent; }
+.switch input:checked + span::after { transform: translateX(16px); background: #fff; }
+.switch input:focus-visible + span { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }

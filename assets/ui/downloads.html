@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; user-select: none; background: var(--bg2); }
+  #panel { height: 100%; display: flex; flex-direction: column; background: var(--bg2);
+    border: 1px solid var(--border); border-radius: 0 0 12px 12px;
+    box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .8);
+    animation: dlIn var(--mid) var(--ease); transform-origin: top right; }
+  @keyframes dlIn { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+
+  #head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 10px 14px; flex: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+  #head .hic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none;
+    background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--accent); }
+  #head .hic svg { width: 18px; height: 18px; }
+  #head .ttl { flex: 1; min-width: 0; }
+  #head .ttl b { display: block; font-size: 14.5px; font-weight: 600; letter-spacing: .005em; }
+  #head .ttl span { display: block; color: var(--dim); font-size: 11.5px; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  #head .icon-btn { width: 30px; height: 30px; border-radius: 9px; color: var(--dim); }
+  #head .icon-btn:hover { color: var(--fg); }
+
+  #list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  #list:empty { display: none; }
+
+  .item { display: grid; grid-template-columns: 36px minmax(0, 1fr) 28px; gap: 10px; align-items: center;
+    padding: 9px 8px 9px 10px; border-radius: 11px; animation: rb-rise var(--mid) var(--ease);
+    transition: background var(--fast); }
+  .item:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .item.state-done { cursor: pointer; }
+  .tile { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none;
+    background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+  .tile svg { width: 18px; height: 18px; }
+  .state-progress .tile { animation: dlPulse 1.8s ease-in-out infinite; }
+  .state-done .tile { background: color-mix(in srgb, #4ade80 18%, transparent); color: #4ade80; }
+  .state-error .tile { background: color-mix(in srgb, #f87171 18%, transparent); color: #f87171; }
+  .state-cancelled .tile { background: var(--bg3); color: var(--dim); }
+  @keyframes dlPulse { 50% { background: color-mix(in srgb, var(--accent) 34%, transparent); } }
+
+  .body { min-width: 0; }
+  .row1 { display: flex; align-items: baseline; gap: 8px; }
+  .name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pct { flex: none; font-size: 11.5px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .state-done .pct { color: #4ade80; }
+  .state-error .pct { color: #f87171; }
+  .state-cancelled .pct { color: var(--dim); }
+
+  .bar { position: relative; height: 6px; margin: 7px 0 6px; border-radius: 6px; overflow: hidden;
+    background: color-mix(in srgb, var(--fg) 9%, transparent); }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: 6px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 70%, #fff) 0%, var(--accent) 30%, color-mix(in srgb, var(--accent) 60%, #fff) 50%, var(--accent) 70%, color-mix(in srgb, var(--accent) 70%, #fff) 100%);
+    background-size: 240% 100%; animation: dlFlow 1.7s linear infinite;
+    transition: width .3s var(--ease), background var(--mid); }
+  @keyframes dlFlow { from { background-position: 240% 0; } to { background-position: -240% 0; } }
+  .state-progress.unknown .fill { width: 34% !important; animation: dlIndet 1.2s linear infinite; }
+  @keyframes dlIndet { from { transform: translateX(-110%); } to { transform: translateX(320%); } }
+  .state-done .fill { animation: none; background: linear-gradient(90deg, #22c55e, #4ade80); }
+  .state-error .fill { animation: none; background: #ef4444; }
+  .state-cancelled .fill { animation: none; background: var(--dim); opacity: .55; }
+
+  .row2 { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .bytes { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .speed { flex: none; color: color-mix(in srgb, var(--fg) 72%, var(--dim)); }
+  .state-error .bytes { color: #f87171; }
+
+  .act { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; border: none; background: none;
+    color: var(--dim); opacity: .55; transition: opacity var(--fast), background var(--fast), color var(--fast); }
+  .item:hover .act, .act:focus-visible { opacity: 1; }
+  .act:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); color: var(--fg); }
+  .act.stop:hover { background: color-mix(in srgb, #f87171 22%, transparent); color: #f87171; }
+  .act svg { width: 14px; height: 14px; }
+
+  #empty { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    padding: 24px; text-align: center; color: var(--dim); }
+  #empty.on { display: flex; }
+  #empty .eic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 4px;
+    background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--dim); }
+  #empty .eic svg { width: 24px; height: 24px; }
+  #empty b { color: var(--fg); font-weight: 600; font-size: 13.5px; }
+  #empty small { font-size: 11.5px; max-width: 230px; line-height: 1.45; }
+
+  #foot { flex: none; display: flex; justify-content: center; padding: 6px 8px 9px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
+  #foot.off { display: none; }
+  #clear { border: none; background: none; color: var(--dim); font-size: 12px; padding: 5px 10px; border-radius: 8px;
+    transition: background var(--fast), color var(--fast); }
+  #clear:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+</style></head>
+<body>
+<div id="panel">
+  <div id="head">
+    <span class="hic" id="hic"></span>
+    <div class="ttl"><b>Загрузки</b><span id="sub"></span></div>
+    <button class="icon-btn" id="folder" title="Открыть папку загрузок"></button>
+    <button class="icon-btn" id="close" title="Закрыть (Esc)"></button>
+  </div>
+  <div id="list"></div>
+  <div id="empty">
+    <span class="eic" id="eic"></span>
+    <b>Пока ничего не скачивалось</b>
+    <small>Файлы, загруженные из браузера, появятся здесь — с прогрессом, скоростью и открытием в один клик.</small>
+  </div>
+  <div id="foot" class="off"><button id="clear">Очистить завершённые</button></div>
+</div>
+<script>
+  const { send, icon } = window.rb;
+  const $ = (id) => document.getElementById(id);
+  $('hic').innerHTML = icon('download');
+  $('eic').innerHTML = icon('download');
+  $('folder').innerHTML = icon('folder');
+  $('close').innerHTML = icon('close');
+  $('folder').onclick = () => send({ cmd: 'downloadFolder' });
+  $('close').onclick = () => send({ cmd: 'downloadsClose' });
+  $('clear').onclick = () => send({ cmd: 'downloadClear' });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') send({ cmd: 'downloadsClose' }); });
+
+  const fmtBytes = (n) => {
+    n = Number(n) || 0;
+    if (n <= 0) return n === 0 ? '0 Б' : '';
+    const u = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+    let i = 0, v = n;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    if (i === 0) return Math.round(v) + ' ' + u[0];
+    const s = v >= 100 ? v.toFixed(0) : v.toFixed(1).replace('.', ',');
+    return s + ' ' + u[i];
+  };
+  const fmtTime = (ms) => {
+    if (!ms) return '';
+    const d = new Date(ms);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+  const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+
+  // Скорость считаем на месте: Rust присылает только байты, а сглаживание — по времени прихода.
+  const track = new Map();
+  function speedOf(d, now) {
+    const prev = track.get(d.id);
+    if (!prev) { track.set(d.id, { t: now, bytes: d.received, bps: 0 }); return 0; }
+    const dt = now - prev.t;
+    if (dt >= 250) {
+      const db = Math.max(0, d.received - prev.bytes);
+      const inst = db * 1000 / dt;
+      prev.bps = prev.bps > 0 ? prev.bps * 0.55 + inst * 0.45 : inst;
+      prev.t = now;
+      prev.bytes = d.received;
+    }
+    return prev.bps;
+  }
+
+  const nodes = new Map();
+  const list = $('list');
+
+  function makeNode(d) {
+    const el = document.createElement('div');
+    el.innerHTML = '<span class="tile"><span class="ti"></span></span>' +
+      '<div class="body">' +
+        '<div class="row1"><span class="name"></span><span class="pct"></span></div>' +
+        '<div class="bar"><span class="fill"></span></div>' +
+        '<div class="row2"><span class="bytes"></span><span class="speed"></span></div>' +
+      '</div>' +
+      '<button class="act"></button>';
+    const n = {
+      el, id: d.id, state: null, cls: '', width: '', icon: '', act: '',
+      tile: el.querySelector('.ti'), name: el.querySelector('.name'), pct: el.querySelector('.pct'),
+      fill: el.querySelector('.fill'), bytes: el.querySelector('.bytes'), speed: el.querySelector('.speed'),
+      btn: el.querySelector('.act'),
+    };
+    el.addEventListener('click', () => { if (n.state === 'done') send({ cmd: 'downloadOpen', id: n.id }); });
+    n.btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (n.state === 'progress') send({ cmd: 'downloadCancel', id: n.id });
+      else send({ cmd: 'downloadRemove', id: n.id });
+    });
+    return n;
+  }
+
+  function updateNode(n, d, now) {
+    const state = ['progress', 'done', 'error', 'cancelled'].includes(d.state) ? d.state : 'progress';
+    const total = Math.max(0, Number(d.total) || 0);
+    const received = Math.max(0, Number(d.received) || 0);
+    const unknown = state === 'progress' && total <= 0;
+    const percent = total > 0 ? Math.max(0, Math.min(100, Math.floor(received * 100 / total))) : -1;
+    n.state = state;
+
+    const cls = 'item state-' + state + (unknown ? ' unknown' : '');
+    if (n.cls !== cls) { n.cls = cls; n.el.className = cls; }
+
+    const iconKey = state === 'done' ? 'check' : state === 'error' ? 'warn' : state === 'cancelled' ? 'close' : 'download';
+    if (n.icon !== iconKey) { n.icon = iconKey; n.tile.innerHTML = icon(iconKey); }
+
+    if (n.name.textContent !== d.name) { n.name.textContent = d.name || 'Файл'; n.name.title = (d.name || '') + (d.url ? '\n' + d.url : ''); }
+
+    if (state === 'progress') {
+      setText(n.pct, percent >= 0 ? percent + '%' : '');
+      setText(n.bytes, total > 0 ? fmtBytes(received) + ' из ' + fmtBytes(total) : fmtBytes(received));
+      const bps = speedOf(d, now);
+      setText(n.speed, bps >= 256 ? fmtBytes(Math.round(bps)) + '/с' : '');
+      if (!unknown) {
+        const w = percent + '%';
+        if (n.width !== w) { n.width = w; n.fill.style.width = w; }
+      } else if (n.width !== '') { n.width = ''; n.fill.style.width = ''; }
+    } else if (state === 'done') {
+      setText(n.pct, 'Готово');
+      setText(n.bytes, fmtBytes(total || received));
+      const t = fmtTime(d.finished);
+      setText(n.speed, t ? 'в ' + t : '');
+      if (n.width !== '100%') { n.width = '100%'; n.fill.style.width = '100%'; }
+      track.delete(d.id);
+    } else {
+      const cancelled = state === 'cancelled';
+      setText(n.pct, cancelled ? 'Отменено' : 'Ошибка');
+      setText(n.bytes, d.error || (cancelled ? 'Загрузка отменена' : 'Не удалось скачать файл'));
+      setText(n.speed, received > 0 ? fmtBytes(received) : '');
+      const w = percent > 0 ? percent + '%' : '0%';
+      if (n.width !== w) { n.width = w; n.fill.style.width = w; }
+      track.delete(d.id);
+    }
+
+    const act = state === 'progress' ? 'stop' : 'rm';
+    if (n.act !== act) {
+      n.act = act;
+      n.btn.className = 'act ' + act;
+      n.btn.innerHTML = icon(state === 'progress' ? 'close' : 'trash');
+      n.btn.title = state === 'progress' ? 'Отменить загрузку' : 'Убрать из списка';
+    }
+  }
+
+  window.__prompt = (data) => {
+    const d = data || {};
+    const items = Array.isArray(d.items) ? d.items : [];
+    const now = performance.now();
+    const alive = new Set();
+
+    let prev = null;
+    for (const it of items) {
+      alive.add(it.id);
+      let n = nodes.get(it.id);
+      if (!n) { n = makeNode(it); nodes.set(it.id, n); }
+      const want = prev ? prev.nextSibling : list.firstChild;
+      if (want !== n.el) list.insertBefore(n.el, want);
+      prev = n.el;
+      updateNode(n, it, now);
+    }
+    for (const [id, n] of nodes) {
+      if (!alive.has(id)) { n.el.remove(); nodes.delete(id); track.delete(id); }
+    }
+
+    const active = items.filter(x => x.state === 'progress').length;
+    const finished = items.length - active;
+    $('empty').classList.toggle('on', items.length === 0);
+    $('foot').classList.toggle('off', finished === 0);
+    setText($('sub'), items.length === 0 ? 'нет файлов'
+      : active > 0 ? ('загружается: ' + active + ' · всего: ' + items.length)
+      : ('завершено: ' + finished));
+  };
+
+  document.addEventListener('DOMContentLoaded', () => send({ cmd: 'ready' }));
+</script>
+</body></html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<style>
+  /* Дочерние окна Windows не бывают прозрачными поверх соседних — поэтому меню
+     прямоугольное, с рамкой, а фон WebView совпадает с цветом панели. */
+  html, body { height: 100%; overflow: hidden; user-select: none; background: var(--bg2); }
+  #panel { height: 100%; overflow-y: auto; background: var(--bg2); border: 1px solid var(--border); border-radius: 0 0 10px 10px; padding: 6px;
+    animation: menuIn var(--mid) var(--ease); transform-origin: top right; }
+  @keyframes menuIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+  #mem { display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 4px; border-radius: 9px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, var(--bg3)), var(--bg3)); }
+  #mem .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 40%, transparent); color: #fff; }
+  #mem b { display: block; font-size: 14px; }
+  #mem small { color: var(--dim); }
+  #mem .go { margin-left: auto; color: var(--dim); }
+  .sep { height: 1px; margin: 5px 8px; background: var(--border); opacity: .6; }
+  .item { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 10px; border-radius: 7px; transition: background var(--fast); }
+  .item:hover { background: var(--bg3); }
+  .item svg { color: var(--dim); }
+  .item .k { margin-left: auto; color: var(--dim); font-size: 12px; }
+  .zoom { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 4px 0 10px; }
+  .zoom .lbl { flex: 1; }
+  .zoom .icon-btn { width: 30px; height: 30px; }
+  #zv { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; border-radius: 6px; padding: 3px 0; }
+  #zv:hover { background: var(--bg3); }
+</style></head>
+<body>
+<div id="panel">
+  <div id="mem" class="item" data-a="memory" style="height:auto">
+    <span class="ic"></span>
+    <span><b id="memv">…</b><small id="memp">Память браузера</small></span>
+    <span class="go"></span>
+  </div>
+  <div class="item" data-a="newTab"><span data-icon="tab"></span>Новая вкладка<span class="k">Ctrl+T</span></div>
+  <div class="item" data-a="newWindow"><span data-icon="window"></span>Новое окно<span class="k">Ctrl+N</span></div>
+  <div class="item" data-a="privateWindow"><span data-icon="mask"></span>Новое приватное окно<span class="k">Ctrl+Shift+P</span></div>
+  <div class="sep"></div>
+  <div class="item" data-a="history"><span data-icon="history"></span>Журнал<span class="k">Ctrl+H</span></div>
+  <div class="item" data-a="favorite"><span data-icon="star"></span><span id="favt">Добавить в избранное</span><span class="k">Ctrl+D</span></div>
+  <div class="item" data-a="pin"><span data-icon="pin"></span><span id="pint">Закрепить вкладку</span></div>
+  <div class="item" data-a="mute"><span data-icon="muted"></span><span id="mutet">Выключить звук сайта</span></div>
+  <div class="item" data-a="downloads"><span data-icon="download"></span>Загрузки<span class="k">Ctrl+J</span></div>
+  <div class="item" data-a="passwords"><span data-icon="key"></span>Пароли</div>
+  <div class="sep"></div>
+  <div class="item" data-a="print"><span data-icon="print"></span>Печать…<span class="k">Ctrl+P</span></div>
+  <div class="item" data-a="translate"><span data-icon="translate"></span>Перевести страницу…</div>
+  <div class="item" data-a="find"><span data-icon="find"></span>Найти на странице…<span class="k">Ctrl+F</span></div>
+  <div class="zoom">
+    <span class="lbl">Масштаб</span>
+    <button class="icon-btn" data-z="-1" title="Уменьшить (Ctrl+−)" data-icon="minus"></button>
+    <span id="zv" title="Сбросить">100%</span>
+    <button class="icon-btn" data-z="1" title="Увеличить (Ctrl++)" data-icon="plus"></button>
+    <button class="icon-btn" data-a="fullscreen" title="Во весь экран (F11)" data-icon="expand"></button>
+  </div>
+  <div class="sep"></div>
+  <div class="item" data-a="settings"><span data-icon="gear"></span>Настройки</div>
+  <div class="item" data-a="devtools"><span data-icon="code"></span>Инструменты разработчика<span class="k">F12</span></div>
+  <div class="sep"></div>
+  <div class="item" data-a="exit"><span data-icon="exit"></span>Выход<span class="k">Ctrl+Shift+Q</span></div>
+</div>
+<script>
+  const { send, icon } = window.rb;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('#mem .ic').innerHTML = icon('leaf');
+    document.querySelector('#mem .go').innerHTML = icon('fwd');
+    document.querySelectorAll('[data-a]').forEach(el => el.addEventListener('click', () => send({ cmd: 'action', name: el.dataset.a })));
+    document.querySelectorAll('[data-z]').forEach(el => el.addEventListener('click', () => send({ cmd: 'zoom', delta: +el.dataset.z })));
+    document.getElementById('zv').onclick = () => send({ cmd: 'zoom', delta: 0 });
+    send({ cmd: 'ready' });
+  });
+  window.addEventListener('blur', () => send({ cmd: 'close' }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') send({ cmd: 'close' }); });
+  window.__menu = (m) => {
+    document.getElementById('zv').textContent = Math.round(m.zoom * 100) + '%';
+    document.getElementById('favt').textContent = m.favorite ? 'Убрать из избранного' : 'Добавить в избранное';
+    document.getElementById('pint').textContent = m.pinned ? 'Открепить вкладку' : 'Закрепить вкладку';
+    document.getElementById('mutet').textContent = m.muted ? 'Включить звук сайта' : 'Выключить звук сайта';
+    document.getElementById('memv').textContent = m.memoryMb ? Math.round(m.memoryMb) + ' МБ' : '—';
+    document.getElementById('memp').textContent = m.processes ? `Память браузера · ${m.processes} процессов` : 'Память браузера';
+  };
+</script>
+</body></html>

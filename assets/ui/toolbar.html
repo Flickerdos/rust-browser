@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; user-select: none; background: var(--bg); }
+  :root { --tabs-h: 38px; --nav-h: 44px; }
+  :root.compact { --tabs-h: 34px; --nav-h: 38px; }
+
+  /* ================= новая картинка: «полуночное стекло» ================= */
+  body { background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 55%),
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, #22d3ee 9%, transparent), transparent 60%),
+    var(--bg); }
+
+  /* ---------- вкладки ---------- */
+  #tabs { display: flex; align-items: center; gap: 4px; height: var(--tabs-h); padding: 0 0 0 8px; position: relative; }
+  .tab { position: relative; display: flex; align-items: center; gap: 8px; min-width: 60px; max-width: 240px; flex: 1 1 240px;
+    height: calc(var(--tabs-h) - 12px); padding: 0 6px 0 12px; border-radius: 10px; color: var(--dim);
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 45%, transparent);
+    transition: background var(--fast), color var(--fast), flex-basis var(--mid) var(--ease), max-width var(--mid) var(--ease), box-shadow var(--fast); }
+  /* анимация появления — только для только что открытой вкладки */
+  .tab.new { animation: rb-pop var(--mid) var(--ease); }
+  .tab:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
+  .tab.active { color: var(--fg);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, var(--bg2)) 0%, var(--bg2) 70%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
+      0 6px 18px -8px color-mix(in srgb, var(--accent) 65%, transparent); }
+  .tab.active::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -4px; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent); }
+  .tab.pinned { flex: 0 0 38px; min-width: 38px; max-width: 38px; padding: 0; justify-content: center; border-radius: 11px; }
+  .tab.pinned .t, .tab.pinned .x { display: none; }
+  .tab.sleeping .ico { opacity: .5; filter: grayscale(.6); }
+  .tab.sleeping .t { font-style: italic; opacity: .7; }
+  .tab .ico { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+  .tab .ico img { width: 16px; height: 16px; border-radius: 4px; }
+  .tab .ico .g { width: 16px; height: 16px; border-radius: 5px; font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; color: #fff; }
+  .tab .spin { width: 13px; height: 13px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: rb-spin .7s linear infinite; }
+  .tab .t { flex: 1; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 80%, transparent); }
+  .tab .x { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; opacity: 0; flex: none; transition: opacity var(--fast), background var(--fast); }
+  .tab:hover .x, .tab.active .x { opacity: .75; }
+  .tab .x:hover { opacity: 1; background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .tab .x svg { width: 13px; height: 13px; }
+  .tab .snd { width: 22px; height: 22px; margin: 0 -4px; border-radius: 7px; display: grid; place-items: center; flex: none; color: var(--accent);
+    transition: background var(--fast); animation: rb-pop var(--fast) var(--ease); }
+  .tab .snd:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .tab .snd.off { color: var(--dim); }
+  .tab .snd svg { width: 14px; height: 14px; }
+  .tab.pinned .snd { position: absolute; right: -3px; top: -4px; width: 16px; height: 16px; margin: 0; background: var(--bg2); border-radius: 50%; box-shadow: 0 0 0 1px var(--border); }
+  .tab.pinned .snd svg { width: 10px; height: 10px; }
+  #newtab { width: 28px; height: 28px; margin: 0 2px 0 2px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 15%, transparent); flex: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); transition: background var(--fast), transform var(--fast); }
+  #newtab:hover { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+  #newtab:active { transform: scale(.9); }
+  /* ---------- заголовок окна: пустое место таскает окно, справа — кнопки окна ---------- */
+  #spacer { flex: 1 1 40px; min-width: 40px; align-self: stretch; }
+  #winctl { display: flex; align-self: stretch; margin-left: 4px; flex: none; }
+  #winctl button { width: 46px; height: 100%; border: none; background: none; color: var(--fg); display: grid; place-items: center; transition: background var(--fast); }
+  #winctl button svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+  #winctl button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  #winctl button:active { background: color-mix(in srgb, var(--fg) 18%, transparent); }
+  #winctl #w-close:hover { background: #e81123; color: #fff; }
+  #winctl #w-close:active { background: #f1707a; }
+  .rz { position: fixed; z-index: 10; top: 0; }
+  #rz-n { left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+  #rz-nw { left: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+  #rz-ne { right: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+  :root.maximized .rz { display: none; }
+  :root.maximized #tabs { padding-top: 0; }
+  #private { display: none; align-items: center; gap: 6px; margin: 0 4px 0 0; padding: 0 11px; height: 24px; border-radius: 12px;
+    background: linear-gradient(135deg, color-mix(in srgb, #a855f7 38%, transparent), color-mix(in srgb, #6366f1 24%, transparent));
+    color: #ede9fe; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, #c084fc 45%, transparent); }
+  #private svg { width: 13px; height: 13px; }
+  :root.private #private { display: flex; }
+
+  /* ---------- навигация ---------- */
+  #nav { position: relative; display: flex; align-items: center; gap: 2px; height: var(--nav-h); padding: 0 8px 0 6px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--bg2)) 0%, var(--bg2) 60%);
+    border-top: 1px solid color-mix(in srgb, #fff 5%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    box-shadow: 0 8px 20px -16px rgba(0, 0, 0, .75); }
+  #nav .icon-btn { width: 32px; height: 32px; border-radius: 10px; transition: background var(--fast), color var(--fast), transform var(--fast); }
+  #nav .icon-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  #nav .icon-btn:active { transform: scale(.9); }
+  #nav #reload { margin-right: 4px; }
+  #addrwrap { flex: 1; display: flex; align-items: center; gap: 8px; height: calc(var(--nav-h) - 12px); margin: 0 8px; padding: 0 6px 0 11px;
+    border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, var(--bg2));
+    border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25);
+    transition: border-color var(--fast), box-shadow var(--fast), background var(--fast); }
+  #addrwrap:hover { background: var(--bg); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+  #addrwrap.focus { border-color: var(--accent); background: var(--bg);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent),
+      0 10px 26px -14px color-mix(in srgb, var(--accent) 70%, transparent); }
+  #lock { display: grid; place-items: center; color: var(--dim); }
+  #lock.secure { color: #4ade80; }
+  #lock.insecure { color: #fbbf24; }
+  #sectext { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; flex: none; }
+  #sectext.secure { color: #4ade80; }
+  #sectext.insecure { color: #fbbf24; }
+  #addr { flex: 1; min-width: 0; height: 100%; border: none; outline: none; background: none; font-size: 13.5px; user-select: text; letter-spacing: .005em; }
+  #addr::placeholder { color: var(--dim); }
+  #star { width: 28px; height: 28px; border-radius: 8px; }
+  #pwkey { display: none; width: 28px; height: 28px; color: var(--accent); animation: rb-pop var(--mid) var(--ease); }
+  #pwkey.on { display: inline-flex; }
+  #star.on svg { fill: var(--accent); stroke: var(--accent); }
+  #shield { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px 0 9px; border-radius: 15px;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 12%, transparent));
+    white-space: nowrap; transition: background var(--fast), box-shadow var(--fast), border-color var(--fast); }
+  #shield:hover { border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+  #shield svg { color: var(--accent); }
+  #shield.off { border-color: color-mix(in srgb, var(--border) 80%, transparent); background: color-mix(in srgb, var(--bg3) 55%, transparent); }
+  #shield.off svg { color: var(--dim); }
+  /* фиксированная ширина: рост числа не сдвигает адресную строку */
+  #shield .n { display: inline-block; min-width: 3.2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #shield .n.bump { animation: bump .3s var(--ease); }
+  @keyframes bump { 50% { transform: scale(1.25); } }
+  /* ---------- загрузки: кольцо прогресса + процент, пока идёт скачивание ---------- */
+  @property --p { syntax: '<number>'; inherits: false; initial-value: 0; }
+  #dl { position: relative; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
+    border: none; background: none; border-radius: 10px; color: var(--fg); flex: none;
+    transition: background var(--fast), box-shadow var(--fast), color var(--fast), padding var(--fast), gap var(--fast); }
+  #dl:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  #dl:active { transform: scale(.94); }
+  #dl .rg { position: absolute; left: 4px; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%;
+    opacity: 0; pointer-events: none; transform: rotate(-90deg);
+    background: conic-gradient(var(--accent) calc(var(--p, 0) * 1%), color-mix(in srgb, var(--fg) 14%, transparent) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+    transition: --p .3s var(--ease), opacity var(--fast); }
+  #dl .dli { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
+  #dl .dli svg { width: 17px; height: 17px; }
+  #dl .dlp { display: none; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em;
+    white-space: nowrap; color: var(--fg); }
+  #dl.active { width: auto; padding: 0 11px 0 4px; gap: 6px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 10%, transparent));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+  #dl.active:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+  #dl.active .rg { opacity: 1; }
+  #dl.active .dli { color: var(--accent); }
+  #dl.active .dlp { display: inline; }
+  #dl.unknown .rg { background: conic-gradient(transparent 0 58%, var(--accent) 0 100%); transition: opacity var(--fast);
+    animation: rb-dlspin 1.05s linear infinite; }
+  @keyframes rb-dlspin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+  #dl.open { background: color-mix(in srgb, var(--accent) 24%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+  #dl.has:not(.active)::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 0 2px var(--bg2); }
+  #menu { width: 34px; height: 34px; margin-left: 2px; border-radius: 11px; }
+  #menu.on { background: color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+  /* ---------- индикатор загрузки ---------- */
+  #progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; opacity: 0; transition: opacity .18s; pointer-events: none; }
+  :root.loading #progress { opacity: 1; }
+  #progress::after { content: ''; position: absolute; top: 0; bottom: 0; width: 34%; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent) 35%, color-mix(in srgb, var(--accent) 50%, #fff) 65%, transparent);
+    animation: rb-load 1.15s linear infinite; }
+  @keyframes rb-load { from { left: -36%; } to { left: 102%; } }
+  :root.noanim #progress { display: none; }
+
+  /* ---------- поиск на странице ---------- */
+  #find { display: none; align-items: center; gap: 2px; height: 30px; padding: 0 4px 0 10px; margin-right: 4px; border-radius: 10px;
+    background: var(--bg); border: 1px solid var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); animation: rb-pop var(--fast) var(--ease); }
+  #find.open { display: flex; }
+  #find input { width: 180px; border: none; outline: none; background: none; }
+  #find .icon-btn { width: 26px; height: 26px; }
+</style></head>
+<body>
+  <!-- полоса изменения размера по верхнему краю (боковые и нижний края — системные) -->
+  <div class="rz" id="rz-n" data-dir="n"></div><div class="rz" id="rz-nw" data-dir="nw"></div><div class="rz" id="rz-ne" data-dir="ne"></div>
+  <div id="tabs">
+    <button class="icon-btn" id="newtab" title="Новая вкладка (Ctrl+T)" data-icon="plus"></button>
+    <div id="spacer"></div>
+    <div id="private" data-icon="mask">Приватное окно</div>
+    <div id="winctl">
+      <button id="w-min" title="Свернуть"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+      <button id="w-max" title="Развернуть"><svg viewBox="0 0 10 10" id="w-max-ico"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+      <button id="w-close" title="Закрыть"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+    </div>
+  </div>
+  <div id="nav">
+    <button class="icon-btn" id="back" title="Назад (Alt+←)" data-icon="back"></button>
+    <button class="icon-btn" id="fwd" title="Вперёд (Alt+→)" data-icon="fwd"></button>
+    <button class="icon-btn" id="reload" title="Обновить (F5)" data-icon="reload"></button>
+    <button class="icon-btn" id="home" title="Домашняя страница" data-icon="home"></button>
+    <div id="addrwrap">
+      <span id="lock"></span>
+      <span id="sectext"></span>
+      <input id="addr" spellcheck="false" autocomplete="off" placeholder="Поиск или адрес">
+      <button class="icon-btn" id="pwkey" title="Заполнить сохранённый пароль" data-icon="key"></button>
+      <button class="icon-btn" id="star" title="Добавить в избранное (Ctrl+D)" data-icon="star"></button>
+    </div>
+    <div id="find">
+      <input id="findq" placeholder="Найти на странице" spellcheck="false">
+      <button class="icon-btn" id="findprev" title="Предыдущее (Shift+Enter)" data-icon="up"></button>
+      <button class="icon-btn" id="findnext" title="Следующее (Enter)" data-icon="down"></button>
+      <button class="icon-btn" id="findclose" title="Закрыть (Esc)" data-icon="close"></button>
+    </div>
+    <button id="shield" title="Блокировщик: заблокировано на вкладке. Клик — вкл/выкл">
+      <span id="shieldicon"></span><span class="n" id="cnt">0</span>
+    </button>
+    <button id="dl" title="Загрузки (Ctrl+J)">
+      <span class="rg" id="dlrg"></span><span class="dli" id="dlIcon"></span><span class="dlp" id="dlp"></span>
+    </button>
+    <button class="icon-btn" id="menu" title="Меню" data-icon="menu"></button>
+    <div id="progress"></div>
+  </div>
+<script>
+  const { send, icon, hueOf } = window.rb;
+  const $ = (id) => document.getElementById(id);
+  const addr = $('addr');
+  let editing = false, state = null;
+
+  $('back').onclick = () => send({ cmd: 'back' });
+  $('fwd').onclick = () => send({ cmd: 'forward' });
+  $('reload').onclick = () => send({ cmd: state && state.loading ? 'stop' : 'reload' });
+  $('home').onclick = () => send({ cmd: 'home' });
+  $('newtab').onclick = () => send({ cmd: 'newTab' });
+  $('shield').onclick = () => send({ cmd: 'shield' });
+  $('dl').onclick = () => send({ cmd: 'downloadsPanel' });
+  $('menu').onmousedown = (e) => { e.preventDefault(); send({ cmd: 'menu' }); };
+  $('star').onclick = () => send({ cmd: 'favorite' });
+  $('pwkey').onclick = () => send({ cmd: 'pwFillRequest' });
+  $('shieldicon').innerHTML = icon('shield');
+  $('dlIcon').innerHTML = icon('download');
+
+  // ---------- окно без системной рамки ----------
+  // Перетаскивание за пустое место панели вкладок, двойной щелчок — развернуть.
+  const dragArea = (t) => t === $('tabs') || t === $('spacer') || t === $('private') || ($('private').contains(t));
+  $('tabs').addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || !dragArea(e.target)) return;
+    e.preventDefault();
+    send({ cmd: 'dragWindow', double: e.detail === 2 });
+  });
+  document.querySelectorAll('.rz').forEach(el => el.addEventListener('mousedown', (e) => {
+    if (e.button === 0) { e.preventDefault(); send({ cmd: 'resizeWindow', dir: el.dataset.dir }); }
+  }));
+  $('w-min').onclick = () => send({ cmd: 'winMinimize' });
+  $('w-max').onclick = () => send({ cmd: 'winMaximize' });
+  $('w-close').onclick = () => send({ cmd: 'winClose' });
+  const MAX_ICO = '<rect x="0.5" y="0.5" width="9" height="9"/>';
+  const RESTORE_ICO = '<rect x="0.5" y="2.5" width="7" height="7"/><path d="M2.5 2.5V0.5h7v7h-2"/>';
+
+  addr.addEventListener('focus', () => { editing = true; $('addrwrap').classList.add('focus'); setTimeout(() => addr.select(), 0); });
+  addr.addEventListener('blur', () => { editing = false; $('addrwrap').classList.remove('focus'); if (state) addr.value = state.displayUrl; });
+  addr.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { send({ cmd: 'navigate', url: addr.value, newTab: e.altKey }); addr.blur(); }
+    if (e.key === 'Escape') { addr.blur(); send({ cmd: 'focusContent' }); }
+  });
+
+  // поиск на странице
+  const findq = $('findq');
+  const doFind = (back) => findq.value && send({ cmd: 'find', q: findq.value, back });
+  findq.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); doFind(e.shiftKey); }
+    if (e.key === 'Escape') closeFind();
+  });
+  findq.addEventListener('input', () => { clearTimeout(findq.t); findq.t = setTimeout(() => doFind(false), 250); });
+  $('findnext').onclick = () => doFind(false);
+  $('findprev').onclick = () => doFind(true);
+  $('findclose').onclick = () => closeFind();
+  function closeFind() { $('find').classList.remove('open'); send({ cmd: 'findClose' }); }
+  window.__openFind = () => { $('find').classList.add('open'); findq.focus(); findq.select(); };
+  window.__focusAddress = () => { addr.focus(); };
+
+  document.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey && !e.shiftKey && k === 't') { e.preventDefault(); send({ cmd: 'newTab' }); }
+    else if (e.ctrlKey && k === 'w') { e.preventDefault(); send({ cmd: 'closeTab' }); }
+    else if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); send({ cmd: 'cycleTab', dir: e.shiftKey ? -1 : 1 }); }
+    else if (e.ctrlKey && k === 'f') { e.preventDefault(); window.__openFind(); }
+    else if (e.ctrlKey && k === 'l') { e.preventDefault(); addr.focus(); }
+    else if (e.key === 'F5') { e.preventDefault(); send({ cmd: 'reload' }); }
+    else if (e.ctrlKey && !e.shiftKey && ['n', 'h', 'd', 'j', 'p'].includes(k)) { e.preventDefault(); send({ cmd: 'shortcut', key: k }); }
+    else if (e.ctrlKey && e.shiftKey && ['p', 'q'].includes(k)) { e.preventDefault(); send({ cmd: 'shortcut', key: 'shift+' + k }); }
+    else if (e.key === 'F11') { e.preventDefault(); send({ cmd: 'shortcut', key: 'f11' }); }
+  });
+
+  // ---------- вкладки: DOM-узлы переиспользуются, без мерцания ----------
+  const nodes = new Map();
+  function tabNode(t) {
+    let n = nodes.get(t.id);
+    if (n) return n;
+    const el = document.createElement('div');
+    el.className = 'tab new';
+    el.addEventListener('animationend', () => el.classList.remove('new'), { once: true });
+    el.innerHTML = '<span class="ico"></span><span class="t"></span><span class="x" title="Закрыть (Ctrl+W)">' + icon('close') + '</span>';
+    const x = el.querySelector('.x');
+    el.addEventListener('mousedown', (e) => {
+      if (e.button === 1) { e.preventDefault(); send({ cmd: 'closeTab', id: t.id }); }
+      else if (e.button === 0 && !x.contains(e.target)) send({ cmd: 'switchTab', id: t.id });
+    });
+    x.addEventListener('click', (e) => { e.stopPropagation(); send({ cmd: 'closeTab', id: t.id }); });
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); send({ cmd: 'togglePin', id: t.id }); });
+    n = { el, ico: el.querySelector('.ico'), title: el.querySelector('.t'), key: null };
+    nodes.set(t.id, n);
+    return n;
+  }
+  function setIcon(n, t) {
+    const key = t.loading ? 'spin' : (t.favicon || 'g:' + t.title);
+    if (n.key === key) return;
+    n.key = key;
+    n.ico.textContent = '';
+    if (t.loading) { n.ico.innerHTML = '<span class="spin"></span>'; return; }
+    const fallback = () => {
+      const ch = (t.title || '•').trim().charAt(0).toUpperCase();
+      n.ico.innerHTML = `<span class="g" style="background:hsl(${hueOf(t.title)} 55% 45%)">${rb.escapeHtml(ch)}</span>`;
+    };
+    if (t.favicon) {
+      const img = new Image(16, 16);
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = fallback;
+      img.src = t.favicon;
+      n.ico.appendChild(img);
+    } else fallback();
+  }
+
+  let lastBlocked = 0, lastLoading = null;
+  window.__update = (s) => {
+    state = s;
+    document.documentElement.classList.toggle('private', !!s.private);
+    if (lastLoading !== !!s.loading) {
+      lastLoading = !!s.loading;
+      document.documentElement.classList.toggle('loading', lastLoading);
+    }
+    if (document.documentElement.classList.contains('maximized') !== !!s.maximized || !$('w-max-ico').innerHTML) {
+      document.documentElement.classList.toggle('maximized', !!s.maximized);
+      $('w-max-ico').innerHTML = s.maximized ? RESTORE_ICO : MAX_ICO;
+      $('w-max').title = s.maximized ? 'Восстановить' : 'Развернуть';
+    }
+    const tabs = $('tabs');
+    const alive = new Set(s.tabs.map(t => t.id));
+    for (const [id, n] of nodes) if (!alive.has(id)) { n.el.remove(); nodes.delete(id); }
+    let prevEl = null;
+    for (const t of s.tabs) {
+      const n = tabNode(t);
+      // Переставляем узел, только если он стоит не на своём месте: повторная вставка
+      // в DOM перезапускает анимацию и вызывает «дёрганье» вкладки.
+      const want = prevEl ? prevEl.nextSibling : tabs.firstChild;
+      if (want !== n.el) tabs.insertBefore(n.el, want);
+      prevEl = n.el;
+      n.el.classList.toggle('active', t.active);
+      n.el.classList.toggle('sleeping', t.sleeping);
+      n.el.classList.toggle('pinned', t.pinned);
+      n.el.title = t.title + (t.sleeping ? ' — выгружена из памяти' : '') + (t.pinned ? '\nПКМ — открепить' : '\nПКМ — закрепить');
+      n.title.textContent = t.title || 'Новая вкладка';
+      setIcon(n, t);
+      // Кнопка звука: видна, когда сайт играет звук или звук сайта выключен.
+      let a = n.el.querySelector('.snd');
+      if ((t.audio || t.muted) && !a) {
+        a = document.createElement('span');
+        a.className = 'snd';
+        a.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); send({ cmd: 'toggleMute', id: t.id }); });
+        n.el.insertBefore(a, n.title);
+      }
+      if (!(t.audio || t.muted) && a) { a.remove(); a = null; }
+      if (a) {
+        const key = t.muted ? 'muted' : 'audio';
+        if (a.dataset.k !== key) { a.dataset.k = key; a.innerHTML = icon(t.muted ? 'muted' : 'sound'); }
+        a.title = t.muted ? 'Звук сайта выключен — нажмите, чтобы включить' : 'Выключить звук сайта (запомнится)';
+        a.classList.toggle('off', t.muted);
+      }
+    }
+    if (!editing) addr.value = s.displayUrl;
+    const lock = $('lock');
+    const sec = $('sectext');
+    const http = s.url.startsWith('https://') || s.url.startsWith('http://');
+    lock.className = s.secure ? 'secure' : (s.url.startsWith('http://') ? 'insecure' : '');
+    lock.innerHTML = s.url.startsWith('https://') && !s.internal ? icon('lock') : (s.url.startsWith('http://') ? icon('warn') : icon('search'));
+    lock.title = s.secure ? 'Защищённое соединение' : (s.url.startsWith('http://') ? 'Соединение не защищено' : '');
+    if (http && !s.internal) { sec.textContent = s.secure ? 'Защищено' : 'Не защищено'; sec.className = s.secure ? 'secure' : 'insecure'; }
+    else { sec.textContent = ''; sec.className = ''; }
+    $('star').classList.toggle('on', s.favorite);
+    $('pwkey').classList.toggle('on', !!s.pwAvailable);
+    $('star').style.visibility = s.internal ? 'hidden' : 'visible';
+    $('back').disabled = !s.canBack;
+    $('fwd').disabled = !s.canForward;
+    $('reload').innerHTML = icon(s.loading ? 'stop' : 'reload');
+    $('reload').title = s.loading ? 'Остановить' : 'Обновить (F5)';
+    const cnt = $('cnt');
+    cnt.style.display = s.hideBlocked ? 'none' : '';
+    cnt.textContent = s.enabled ? s.tabBlocked : 'выкл';
+    if (!s.hideBlocked && s.tabBlocked > lastBlocked) { cnt.classList.remove('bump'); void cnt.offsetWidth; cnt.classList.add('bump'); }
+    lastBlocked = s.tabBlocked;
+    $('shield').classList.toggle('off', !s.enabled);
+    $('shield').classList.toggle('nocount', !!s.hideBlocked);
+    $('shield').title = s.enabled
+      ? (s.hideBlocked ? 'Блокировщик включён' : `Заблокировано: ${s.tabBlocked} на вкладке, ${s.totalBlocked} всего`) +
+        `\nФильтры: ${s.filters}\nКлик — защита этого сайта и выбор элемента`
+      : (s.siteOff ? 'Блокировка выключена на этом сайте. Клик — включить' : 'Блокировщик выключен в настройках');
+    $('menu').classList.toggle('on', s.menuOpen);
+    // Загрузки: кольцо прогресса и процент, пока качается; точка — если есть завершённые.
+    const d = s.downloads || { active: 0, total: 0, percent: -1, name: '' };
+    const dlActive = d.active > 0;
+    const dl = $('dl');
+    dl.classList.toggle('active', dlActive);
+    dl.classList.toggle('unknown', dlActive && d.percent < 0);
+    dl.classList.toggle('has', !dlActive && d.total > 0);
+    dl.classList.toggle('open', !!s.downloadsOpen);
+    $('dlrg').style.setProperty('--p', dlActive && d.percent > 0 ? d.percent : 0);
+    const dlabel = !dlActive ? '' : (d.percent >= 0 ? d.percent + '%' : '…');
+    if ($('dlp').textContent !== dlabel) $('dlp').textContent = dlabel;
+    dl.title = dlActive
+      ? `Загрузки: ${d.active} · ${d.name}${d.percent >= 0 ? ' — ' + d.percent + '%' : ''}\nКлик — открыть панель загрузок`
+      : (d.total > 0 ? `Загрузки (${d.total})\nКлик — открыть панель загрузок (Ctrl+J)` : 'Загрузки (Ctrl+J)');
+  };
+  document.addEventListener('DOMContentLoaded', () => send({ cmd: 'ready' }));
+</script>
+</body></html>

@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Настройки</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%237c6cff'/%3E%3Ccircle cx='12' cy='12' r='3.2' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; overflow: hidden; }
+  nav { width: 250px; flex: none; padding: 28px 12px; border-right: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
+  nav h1 { font-size: 20px; font-weight: 600; padding: 0 12px 18px; }
+  nav a { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: 9px; color: var(--dim); text-decoration: none;
+    transition: background var(--fast), color var(--fast); }
+  nav a:hover { background: var(--bg2); color: var(--fg); }
+  nav a.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--fg); }
+  nav a.on svg { color: var(--accent); }
+  #content { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+  :root.noanim #content { scroll-behavior: auto; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 28px 32px 120px; }
+  section { margin-bottom: 36px; animation: rb-rise .35s var(--ease) both; }
+  section h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
+  section > p { color: var(--dim); margin-bottom: 14px; }
+  .card { background: var(--bg2); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 16px; padding: 14px 16px; min-height: 58px; }
+  .row + .row { border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent); }
+  .row .txt { flex: 1; min-width: 0; }
+  .row .hint { color: var(--dim); font-size: 12.5px; margin-top: 2px; }
+  .row .input { width: 280px; }
+  .row select.input { width: 220px; }
+  .warn { color: #fbbf24; }
+  /* выбор плиток (темы, обои, профили) */
+  .choices { display: grid; gap: 10px; padding: 14px 16px; }
+  .choices.themes { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  .choices.walls { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  .choices.profiles { grid-template-columns: repeat(2, 1fr); }
+  .choice { border: 2px solid transparent; border-radius: 12px; padding: 6px; background: var(--bg); transition: border-color var(--fast), transform var(--fast); }
+  .choice:hover { transform: translateY(-2px); }
+  .choice.on { border-color: var(--accent); }
+  .choice .pv { height: 62px; border-radius: 8px; position: relative; overflow: hidden; }
+  .choice .pv i { position: absolute; left: 8px; right: 8px; top: 8px; height: 10px; border-radius: 4px; }
+  .choice .pv b { position: absolute; left: 8px; width: 40%; bottom: 10px; height: 8px; border-radius: 4px; }
+  .choice .nm { font-size: 12.5px; padding: 6px 2px 2px; text-align: center; }
+  .profile { padding: 14px; text-align: left; }
+  .profile b { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .profile small { color: var(--dim); display: block; line-height: 1.4; }
+  .accents { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 2px var(--bg2); transition: transform var(--fast); }
+  .dot:hover { transform: scale(1.12); }
+  .dot.on { border-color: var(--fg); }
+  input[type=color] { width: 30px; height: 30px; border: none; background: none; padding: 0; }
+  /* память */
+  #meter { padding: 18px 16px; display: flex; align-items: center; gap: 18px; }
+  #meter .big { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 130px; }
+  #meter .bar { flex: 1; height: 10px; border-radius: 5px; background: var(--bg3); overflow: hidden; }
+  #meter .bar i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #22c55e, #eab308 60%, #ef4444); transition: width .6s var(--ease); }
+  #restart { display: none; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 12px; border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg2)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); animation: rb-pop var(--mid) var(--ease); }
+  #restart.show { display: flex; }
+  #restart .msg { flex: 1; }
+  .lists label { display: flex; align-items: center; gap: 12px; }
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 20px); opacity: 0; padding: 10px 16px; border-radius: 10px;
+    background: var(--bg3); border: 1px solid var(--border); transition: opacity var(--mid), transform var(--mid) var(--ease); pointer-events: none; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style></head>
+<body>
+<nav>
+  <h1>Настройки</h1>
+  <a href="#general" data-icon="home">Основные</a>
+  <a href="#appearance" data-icon="palette">Внешний вид</a>
+  <a href="#memory" data-icon="leaf">Память и скорость</a>
+  <a href="#adblock" data-icon="shield">Блокировщик рекламы</a>
+  <a href="#privacy" data-icon="lock">Приватность</a>
+  <a href="#passwords" data-icon="key">Пароли</a>
+</nav>
+<div id="content"><div class="wrap">
+
+<section id="general">
+  <h2>Основные</h2><p>Стартовая страница и поиск.</p>
+  <div class="card">
+    <div class="row"><div class="txt">Домашняя страница<div class="hint">rb://newtab — своя минималистичная страница с избранным</div></div>
+      <input class="input" data-k="homeUrl" spellcheck="false"></div>
+    <div class="row"><div class="txt">Поисковая система<div class="hint">Варианты без ИИ-ответов отмечены</div></div>
+      <select class="input" data-k="searchEngine">
+        <option value="duckduckgo">DuckDuckGo — без ИИ</option>
+        <option value="google">Google — без ИИ-обзоров</option>
+        <option value="startpage">Startpage</option>
+        <option value="brave">Brave Search — без ИИ-сводки</option>
+        <option value="bing">Bing</option>
+        <option value="yandex">Яндекс</option>
+      </select></div>
+    <div class="row"><div class="txt">При запуске<div class="hint">Вкладки прошлого сеанса восстанавливаются «спящими» — загружается только активная</div></div>
+      <select class="input" data-k="startup">
+        <option value="restore">Восстановить вкладки</option><option value="home">Открыть домашнюю страницу</option></select></div>
+  </div>
+</section>
+
+<section id="appearance">
+  <h2>Внешний вид</h2><p>Тема, акцентный цвет, обои стартовой страницы и анимации.</p>
+  <div class="card">
+    <div class="choices themes" id="themes"></div>
+    <div class="row"><div class="txt">Акцентный цвет</div><div class="accents" id="accents"></div></div>
+    <div class="choices walls" id="walls"></div>
+    <div class="row" id="wallfilerow"><div class="txt">Своя картинка из папок на компьютере<div class="hint" id="wallfilehint">JPG, PNG, WebP, GIF, BMP или AVIF до 30 МБ — файл копируется в профиль браузера</div></div>
+      <div style="display:flex;gap:8px;flex:none">
+        <button class="btn primary" id="pickwall">Выбрать файл…</button>
+        <button class="btn" id="clearwall">Убрать</button>
+      </div></div>
+    <div class="row" id="wallurlrow"><div class="txt">Или ссылка на картинку<div class="hint">Адрес https:// изображения в интернете</div></div>
+      <input class="input" data-k="wallpaperUrl" spellcheck="false" placeholder="https://…/image.jpg"></div>
+    <div class="row"><div class="txt">Скрыть счётчик заблокированной рекламы<div class="hint">Щит в адресной строке показывает только значок, без числа; подробности — по клику</div></div>
+      <label class="switch"><input type="checkbox" data-k="hideBlockedCount"><span></span></label></div>
+    <div class="row"><div class="txt">Анимации<div class="hint">Плавные переходы вкладок, меню и страниц</div></div>
+      <label class="switch"><input type="checkbox" data-k="animations"><span></span></label></div>
+    <div class="row"><div class="txt">Компактный режим<div class="hint">Более низкая панель вкладок и адреса</div></div>
+      <label class="switch"><input type="checkbox" data-k="compact"><span></span></label></div>
+    <div class="row"><div class="txt">Часы на стартовой странице</div>
+      <label class="switch"><input type="checkbox" data-k="showClock"><span></span></label></div>
+    <div class="row"><div class="txt">Тема сайтов<div class="hint">Что сообщать сайтам: тёмная или светлая тема (prefers-color-scheme)</div></div>
+      <select class="input" data-k="pageTheme"><option value="auto">Как в Windows</option><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
+  </div>
+</section>
+
+<section id="memory">
+  <h2>Память и скорость</h2><p>WebView2 — это движок Chromium. Эти параметры уменьшают число процессов и потребление ОЗУ.</p>
+  <div id="restart"><span data-icon="reload"></span><span class="msg">Изменения движка вступят в силу после перезапуска браузера.</span>
+    <button class="btn primary" id="restartbtn">Перезапустить</button></div>
+  <div class="card">
+    <div id="meter"><div class="big" id="memv">…</div><div style="flex:1"><div class="bar"><i id="membar"></i></div>
+      <div class="hint" id="memp" style="margin-top:6px">Все процессы браузера</div></div></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="choices profiles" id="profiles"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="row"><div class="txt">Выгрузка неактивных вкладок<div class="hint">Фоновые вкладки замораживаются сразу, а потом выгружаются из памяти. Вкладки со звуком не трогаются.</div></div>
+      <label class="switch"><input type="checkbox" data-k="memorySaver"><span></span></label></div>
+    <div class="row"><div class="txt">Выгружать через</div>
+      <select class="input" data-k="discardAfterMin">
+        <option value="1">1 минуту</option><option value="2">2 минуты</option><option value="5">5 минут</option>
+        <option value="10">10 минут</option><option value="30">30 минут</option><option value="60">1 час</option></select></div>
+    <div class="row"><div class="txt">Лимит процессов отрисовки<div class="hint">Меньше процессов — меньше памяти, но вкладки сильнее влияют друг на друга</div></div>
+      <select class="input" data-k="rendererLimit" data-restart>
+        <option value="0">Автоматически</option><option value="1">1</option><option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="6">6</option><option value="8">8</option></select></div>
+    <div class="row"><div class="txt">Режим слабого устройства<div class="hint">Chromium экономит память: меньше кешей, без фоновой сетевой активности</div></div>
+      <label class="switch"><input type="checkbox" data-k="lowEndMode" data-restart><span></span></label></div>
+    <div class="row"><div class="txt">Один процесс на сайт<div class="hint">Вкладки одного сайта делят процесс (--process-per-site)</div></div>
+      <label class="switch"><input type="checkbox" data-k="processPerSite" data-restart><span></span></label></div>
+    <div class="row"><div class="txt">Отключить GPU-ускорение<div class="hint warn">Экономит ~100 МБ, но видео в высоком качестве может подтормаживать</div></div>
+      <label class="switch"><input type="checkbox" data-k="disableGpu" data-restart><span></span></label></div>
+    <div class="row"><div class="txt">Лимит памяти JavaScript на вкладку<div class="hint">Тяжёлые сайты могут перезагружаться при достижении лимита</div></div>
+      <select class="input" data-k="jsHeapMb" data-restart>
+        <option value="0">Без ограничения</option><option value="512">512 МБ</option><option value="1024">1 ГБ</option><option value="2048">2 ГБ</option></select></div>
+    <div class="row"><div class="txt">Экономный JavaScript<div class="hint">V8 --optimize-for-size: меньше памяти на тяжёлых сайтах, чуть медленнее скрипты</div></div>
+      <label class="switch"><input type="checkbox" data-k="jsOptimizeSize" data-restart><span></span></label></div>
+  </div>
+
+  <h2 style="margin-top:28px">YouTube Lite</h2>
+  <p>YouTube — самый тяжёлый сайт для WebView2. Эти настройки действуют сразу (после обновления страницы YouTube).</p>
+  <div class="card">
+    <div class="row"><div class="txt">Включить YouTube Lite</div>
+      <label class="switch"><input type="checkbox" data-k="ytLite"><span></span></label></div>
+    <div class="row"><div class="txt">Кодек видео<div class="hint">«Аппаратный» берёт лучший кодек, который видеокарта декодирует сама (AV1/VP9/H.264) — высокое качество без программного декодирования, которое съедает память и процессор</div></div>
+      <select class="input" data-k="ytCodec">
+        <option value="hw">Аппаратный (рекомендуется)</option><option value="h264">Только H.264 (до 1080p, минимум памяти)</option><option value="auto">Как решит YouTube</option></select></div>
+    <div class="row"><div class="txt">Качество видео<div class="hint">«Максимальное» всегда включает самое высокое разрешение ролика</div></div>
+      <select class="input" data-k="ytMaxQuality">
+        <option value="max">Максимальное</option><option value="auto">Автоматически (как YouTube)</option><option value="2160">До 4K</option><option value="1440">До 1440p</option>
+        <option value="1080">До 1080p</option><option value="720">До 720p</option><option value="480">До 480p</option></select></div>
+    <div class="row"><div class="txt">Без 60 кадров/с<div class="hint">30 fps — вдвое меньше кадров для декодирования и хранения</div></div>
+      <label class="switch"><input type="checkbox" data-k="ytNo60fps"><span></span></label></div>
+    <div class="row"><div class="txt">Отключить фоновую подсветку (ambient mode)<div class="hint">Размытая копия видео вокруг плеера постоянно перерисовывается</div></div>
+      <label class="switch"><input type="checkbox" data-k="ytNoAmbient"><span></span></label></div>
+    <div class="row"><div class="txt">Без превью при наведении<div class="hint">Видео не начинают играть в ленте, когда на них наводишь курсор</div></div>
+      <label class="switch"><input type="checkbox" data-k="ytNoPreviews"><span></span></label></div>
+    <div class="row"><div class="txt">Скрыть Shorts</div>
+      <label class="switch"><input type="checkbox" data-k="ytHideShorts"><span></span></label></div>
+    <div class="row"><div class="txt">Запоминать громкость и «без звука»<div class="hint">YouTube сам помнит их только до закрытия вкладки — браузер сохранит навсегда</div></div>
+      <label class="switch"><input type="checkbox" data-k="ytRememberVolume"><span></span></label></div>
+  </div>
+</section>
+
+<section id="adblock">
+  <h2>Блокировщик рекламы</h2><p>Движок Brave + списки uBlock Origin: блокировка запросов, скриптлеты против рекламы в видео и скрытие баннеров.</p>
+  <div class="card">
+    <div class="row"><div class="txt">Блокировать рекламу и трекеры<div class="hint" id="fstatus"></div></div>
+      <label class="switch"><input type="checkbox" data-k="adblock"><span></span></label></div>
+    <div class="row lists" style="align-items:flex-start"><div class="txt">Списки фильтров<div id="lists" style="margin-top:10px; display:grid; gap:10px"></div></div></div>
+    <div class="row"><div class="txt">Обновить списки сейчас<div class="hint">Обычно обновляются автоматически раз в сутки</div></div>
+      <button class="btn" id="updlists">Обновить</button></div>
+    <div class="row"><div class="txt">Закрывать cookie-баннеры<div class="hint">Нажимает «Отклонить», иначе скрывает окно согласия</div></div>
+      <label class="switch"><input type="checkbox" data-k="cookieBanners"><span></span></label></div>
+  </div>
+
+  <h2 style="margin-top:28px">Сайты без блокировки</h2>
+  <p>Выключить блокировку на сайте можно кнопкой-щитом в адресной строке.</p>
+  <div class="card"><div id="sites"></div></div>
+
+  <h2 style="margin-top:28px">Мои фильтры</h2>
+  <p>Правила в синтаксисе uBlock Origin / Adblock Plus. Сюда же попадают элементы, скрытые через «Заблокировать элемент». Примеры: <code>||ads.example.com^</code>, <code>example.com##.banner</code>, <code>@@||site.com^$document</code>.</p>
+  <div class="card" style="padding:12px">
+    <textarea id="custom" spellcheck="false" style="width:100%;min-height:160px;resize:vertical;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--fg);padding:10px;font:12.5px Consolas,monospace;outline:none"></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn primary" id="savecustom">Применить</button></div>
+  </div>
+</section>
+
+<section id="privacy">
+  <h2>Приватность</h2><p>Безопасное соединение и данные сайтов.</p>
+  <div class="card">
+    <div class="row"><div class="txt">Только HTTPS<div class="hint">http:// автоматически заменяется на https:// (кроме локальной сети)</div></div>
+      <label class="switch"><input type="checkbox" data-k="forceHttps"><span></span></label></div>
+    <div class="row"><div class="txt">Защита от фишинга и вредоносных загрузок<div class="hint">Microsoft Defender SmartScreen проверяет сайты и скачиваемые файлы. Применяется после перезапуска</div></div>
+      <label class="switch"><input type="checkbox" data-k="smartscreen"><span></span></label></div>
+    <div class="row"><div class="txt">Удалять cookie и кеш при выходе<div class="hint">Сохранённые пароли не удаляются</div></div>
+      <label class="switch"><input type="checkbox" data-k="clearOnExit"><span></span></label></div>
+    <div class="row"><div class="txt">Удалить cookie и кеш сейчас<div class="hint">Вы выйдете из аккаунтов на сайтах. Пароли останутся.</div></div>
+      <button class="btn danger" id="clearnow">Удалить данные</button></div>
+  </div>
+
+  <h2 style="margin-top:28px">Защита от слежки</h2>
+  <p>Как в Firefox: уровни защиты, сопротивление отпечаткам и шифрование DNS.</p>
+  <div class="card">
+    <div class="row"><div class="txt">Уровень защиты<div class="hint">Строгий дополнительно очищает ссылки от utm/fbclid/gclid и усиливает шум отпечатков</div></div>
+      <select class="input" data-k="trackingProtection">
+        <option value="standard">Стандартный</option>
+        <option value="strict">Строгий</option>
+        <option value="off">Выключена</option>
+      </select></div>
+    <div class="row"><div class="txt">Защита от цифровых отпечатков<div class="hint">Шум холста и аудио, подмена WebGL, ядер CPU и памяти устройства — сайт не узнает вашу машину</div></div>
+      <label class="switch"><input type="checkbox" data-k="fingerprintProtection"><span></span></label></div>
+    <div class="row"><div class="txt">Сигнал «Не отслеживать»<div class="hint">Заголовки DNT и Sec-GPC (Global Privacy Control) в каждом запросе</div></div>
+      <label class="switch"><input type="checkbox" data-k="sendDnt"><span></span></label></div>
+    <div class="row"><div class="txt">DNS-over-HTTPS<div class="hint">Шифрует DNS-запросы и скрывает имена сайтов от провайдера. Применяется после перезапуска</div></div>
+      <select class="input" data-k="dohProvider" data-restart>
+        <option value="off">Выключен</option>
+        <option value="cloudflare">Cloudflare (1.1.1.1)</option>
+        <option value="quad9">Quad9 (9.9.9.9)</option>
+        <option value="google">Google (8.8.8.8)</option>
+        <option value="adguard">AdGuard DNS</option>
+        <option value="custom">Свой сервер…</option>
+      </select></div>
+    <div class="row" id="dohrow"><div class="txt">Свой DoH-сервер<div class="hint">Адрес шаблона https://…/dns-query</div></div>
+      <input class="input" data-k="dohCustomUrl" data-restart spellcheck="false" placeholder="https://dns.example/dns-query"></div>
+  </div>
+
+  <h2 style="margin-top:28px">Разрешения сайтов</h2>
+  <p>Камера, микрофон, геолокация, уведомления и буфер обмена спрашивают разрешение при первом запросе. Разрешённые сайты можно отозвать здесь.</p>
+  <div class="card"><div id="perms"></div></div>
+</section>
+
+<section id="passwords">
+  <h2>Пароли</h2><p>Собственный менеджер паролей: после входа на сайт браузер предложит сохранить пароль, а при следующем входе подставит его. Пароли зашифрованы Windows (DPAPI) и хранятся только на этом компьютере.</p>
+  <div class="card">
+    <div class="row"><div class="txt">Менеджер паролей<div class="hint">Просмотр, удаление, импорт из Firefox / Chrome / Edge, экспорт</div></div>
+      <button class="btn primary" id="openpw">Открыть</button></div>
+    <div class="row"><div class="txt">Предлагать сохранять пароли</div>
+      <label class="switch"><input type="checkbox" data-k="savePasswords"><span></span></label></div>
+    <div class="row"><div class="txt">Автозаполнение<div class="hint">Подставлять сохранённые логины и пароли, а также имена и адреса в формы</div></div>
+      <label class="switch"><input type="checkbox" data-k="autofill"><span></span></label></div>
+    <div class="row"><div class="txt">Удалить все сохранённые пароли</div>
+      <button class="btn danger" id="clearpw">Удалить пароли</button></div>
+  </div>
+</section>
+
+</div></div>
+<div id="toast"></div>
+<script>
+  const { send, icon, escapeHtml } = window.rb;
+  const $ = (id) => document.getElementById(id);
+  let S = {}, lists = [];
+
+  const THEMES = [
+    ['dark', 'Тёмная', '#0e1016', '#171a24'], ['light', 'Светлая', '#eef1f7', '#ffffff'], ['system', 'Как в Windows', '#0e1016', '#eef1f7'],
+    ['midnight', 'Полночь', '#0a0e22', '#1e2652'], ['forest', 'Лес', '#0c1511', '#1e352a'], ['sunset', 'Закат', '#1a1016', '#3f2432'], ['ocean', 'Океан', '#08141f', '#183549'],
+  ];
+  const ACCENTS = ['#7c6cff', '#0a84ff', '#00b3a4', '#2ac35e', '#f5a524', '#ff7a45', '#ff4f8b', '#e5484d'];
+  const WALLS = [
+    ['aurora', 'Аврора', 'linear-gradient(135deg,#4f46e5,#06b6d4,#a855f7)'], ['sunset', 'Закат', 'linear-gradient(135deg,#f97316,#db2777)'],
+    ['ocean', 'Океан', 'linear-gradient(135deg,#0ea5e9,#14b8a6)'], ['forest', 'Лес', 'linear-gradient(135deg,#22c55e,#84cc16)'],
+    ['mono', 'Акцент', 'var(--accent)'], ['none', 'Без фона', 'var(--bg)'], ['custom', 'Своё фото', 'repeating-linear-gradient(45deg,var(--bg3) 0 8px,var(--bg2) 8px 16px)'],
+  ];
+  const PROFILES = [
+    ['balanced', 'bolt', 'Сбалансированный', 'Обычная скорость, экономный JavaScript, выгрузка вкладок, один процесс на сайт.'],
+    ['saver', 'leaf', 'Экономия', 'Режим слабого устройства, до 4 процессов отрисовки, выгрузка через 5 минут.'],
+    ['max', 'leaf', 'Максимальная экономия', 'До 2 процессов, без GPU-процесса, лимит памяти JS. Видео может работать медленнее.'],
+    ['custom', 'gear', 'Свои настройки', 'Параметры ниже выставляются вручную.'],
+  ];
+
+  function toast(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(t.h); t.h = setTimeout(() => t.classList.remove('show'), 1600); }
+  window.__toast = toast;
+  function save(patch) { Object.assign(S, patch); send({ cmd: 'save', settings: patch }); }
+
+  function buildChoices() {
+    $('themes').innerHTML = THEMES.map(([id, nm, a, b]) =>
+      `<button class="choice" data-theme="${id}"><div class="pv" style="background:${a}"><i style="background:${b}"></i><b style="background:var(--accent)"></b></div><div class="nm">${nm}</div></button>`).join('');
+    $('accents').innerHTML = ACCENTS.map(c => `<button class="dot" data-accent="${c}" style="background:${c}"></button>`).join('') +
+      '<input type="color" id="customaccent" title="Свой цвет">';
+    $('walls').innerHTML = WALLS.map(([id, nm, bg]) =>
+      `<button class="choice" data-wall="${id}"><div class="pv" style="background:${bg}"></div><div class="nm">${nm}</div></button>`).join('');
+    $('profiles').innerHTML = PROFILES.map(([id, ic, nm, d]) =>
+      `<button class="choice profile" data-profile="${id}"><b>${icon(ic)}${nm}</b><small>${d}</small></button>`).join('');
+    document.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { save({ theme: b.dataset.theme }); refresh(); });
+    document.querySelectorAll('[data-accent]').forEach(b => b.onclick = () => { save({ accent: b.dataset.accent }); refresh(); });
+    $('customaccent').oninput = (e) => { save({ accent: e.target.value }); refresh(); };
+    document.querySelectorAll('[data-wall]').forEach(b => b.onclick = () => { save({ wallpaper: b.dataset.wall }); refresh(); });
+    document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => { save({ memoryProfile: b.dataset.profile }); toast('Профиль памяти применён'); });
+  }
+
+  function refresh() {
+    document.querySelectorAll('[data-k]').forEach(el => {
+      const v = S[el.dataset.k];
+      if (el.type === 'checkbox') el.checked = !!v; else if (document.activeElement !== el) el.value = v ?? '';
+    });
+    document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === S.theme));
+    document.querySelectorAll('[data-accent]').forEach(b => b.classList.toggle('on', b.dataset.accent.toLowerCase() === (S.accent || '').toLowerCase()));
+    $('customaccent').value = S.accent || '#7c6cff';
+    document.querySelectorAll('[data-wall]').forEach(b => b.classList.toggle('on', b.dataset.wall === S.wallpaper));
+    $('wallfilerow').style.display = S.wallpaper === 'custom' ? '' : 'none';
+    $('wallurlrow').style.display = S.wallpaper === 'custom' ? '' : 'none';
+    const hasFile = !!(S.wallpaperFile && !(S.wallpaperUrl || '').trim());
+    $('clearwall').style.display = hasFile ? '' : 'none';
+    $('wallfilehint').textContent = hasFile
+      ? 'Картинка выбрана и сохранена в профиле браузера. Нажмите «Выбрать файл…», чтобы заменить.'
+      : 'JPG, PNG, WebP, GIF, BMP или AVIF до 30 МБ — файл копируется в профиль браузера';
+    $('dohrow').style.display = S.dohProvider === 'custom' ? '' : 'none';
+    renderPerms();
+    document.querySelectorAll('[data-profile]').forEach(b => b.classList.toggle('on', b.dataset.profile === S.memoryProfile));
+    $('lists').innerHTML = lists.map(l => `<label><span class="switch"><input type="checkbox" data-list="${l.id}" ${S.filterLists.includes(l.id) ? 'checked' : ''}><span></span></span>${escapeHtml(l.title)}</label>`).join('');
+    document.querySelectorAll('[data-list]').forEach(cb => cb.onchange = () => {
+      const set = new Set(S.filterLists);
+      cb.checked ? set.add(cb.dataset.list) : set.delete(cb.dataset.list);
+      save({ filterLists: [...set] });
+      toast('Списки фильтров обновляются…');
+    });
+  }
+
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const handler = () => {
+      let v = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.tagName === 'SELECT' && /^\d+$/.test(v)) v = +v;
+      const patch = { [el.dataset.k]: v };
+      if (el.dataset.k === 'wallpaperUrl') {
+        patch.wallpaper = 'custom';
+        if (String(v).trim()) patch.wallpaperFile = '';
+      }
+      if (el.hasAttribute('data-restart') || ['memorySaver', 'discardAfterMin'].includes(el.dataset.k)) patch.memoryProfile = 'custom';
+      save(patch);
+      toast('Сохранено');
+    };
+    el.addEventListener(el.tagName === 'INPUT' && el.type !== 'checkbox' ? 'change' : 'change', handler);
+  });
+  $('pickwall').onclick = () => { send({ cmd: 'pickWallpaper' }); toast('Открываю выбор файла…'); };
+  $('clearwall').onclick = () => { save({ wallpaperFile: '' }); refresh(); toast('Картинка убрана'); };
+  $('restartbtn').onclick = () => send({ cmd: 'restart' });
+  $('openpw').onclick = () => send({ cmd: 'openPasswords' });
+  $('updlists').onclick = () => { send({ cmd: 'updateFilters' }); toast('Скачиваю свежие списки…'); };
+  $('savecustom').onclick = () => { save({ customFilters: $('custom').value }); toast('Мои фильтры применяются…'); };
+  // Сайты без блокировки: список с кнопкой «вернуть защиту».
+  const renderSites = () => {
+    const sites = S.adblockDisabledSites || [];
+    const box = $('sites');
+    box.textContent = '';
+    if (!sites.length) {
+      const empty = document.createElement('div');
+      empty.className = 'row';
+      empty.innerHTML = '<div class="txt hint">Таких сайтов нет — реклама блокируется везде.</div>';
+      box.appendChild(empty);
+      return;
+    }
+    for (const site of sites) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const t = document.createElement('div'); t.className = 'txt'; t.textContent = site;
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Включить блокировку';
+      b.onclick = () => { save({ adblockDisabledSites: sites.filter(s => s !== site) }); renderSites(); toast('Блокировка снова включена на ' + site); };
+      row.append(t, b);
+      box.appendChild(row);
+    }
+  };
+  // Разрешения сайтов: список выданных доступов с кнопкой «Отозвать».
+  const PERM_NAMES = {
+    camera: 'Камера', microphone: 'Микрофон', geolocation: 'Геолокация', notifications: 'Уведомления',
+    clipboard: 'Буфер обмена', midi: 'MIDI', downloads: 'Загрузки', sensors: 'Датчики', files: 'Файлы', other: 'Доступ',
+  };
+  const renderPerms = () => {
+    const perms = S.permissionAllow || [];
+    const box = $('perms');
+    box.textContent = '';
+    if (!perms.length) {
+      const empty = document.createElement('div');
+      empty.className = 'row';
+      empty.innerHTML = '<div class="txt hint">Разрешённых сайтов нет — все запросы спрашивают подтверждение.</div>';
+      box.appendChild(empty);
+      return;
+    }
+    for (const entry of perms) {
+      const [kind, ...rest] = entry.split('|');
+      const origin = rest.join('|');
+      const row = document.createElement('div');
+      row.className = 'row';
+      const t = document.createElement('div'); t.className = 'txt';
+      t.textContent = (PERM_NAMES[kind] || kind) + ' — ' + origin;
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Отозвать';
+      b.onclick = () => { save({ permissionAllow: perms.filter(p => p !== entry) }); renderPerms(); toast('Разрешение отозвано'); };
+      row.append(t, b);
+      box.appendChild(row);
+    }
+  };
+  document.addEventListener('rb-settings', () => { renderSites(); renderPerms(); });
+  $('clearnow').onclick = () => { if (confirm('Удалить cookie, кеш и данные сайтов? Пароли сохранятся.')) { send({ cmd: 'clearData' }); toast('Данные сайтов удалены'); } };
+  $('clearpw').onclick = () => { if (confirm('Удалить ВСЕ сохранённые пароли? Это нельзя отменить.')) { send({ cmd: 'clearPasswords' }); toast('Пароли удалены'); } };
+
+  // подсветка раздела в меню слева
+  const links = [...document.querySelectorAll('nav a')];
+  const spy = () => {
+    let cur = links[0];
+    for (const a of links) { const s = document.querySelector(a.getAttribute('href')); if (s && s.getBoundingClientRect().top < 140) cur = a; }
+    links.forEach(a => a.classList.toggle('on', a === cur));
+  };
+  $('content').addEventListener('scroll', spy);
+
+  window.__init = (d) => {
+    S = d.settings; lists = d.lists;
+    refresh(); spy();
+    if (document.activeElement !== $('custom')) $('custom').value = S.customFilters || '';
+    renderSites(); renderPerms();
+    if (d.section && !window.__jumped) { window.__jumped = true; const s = document.getElementById(d.section); if (s) s.scrollIntoView({ behavior: 'instant' }); }
+  };
+  window.__status = (d) => {
+    $('fstatus').textContent = d.filters + (d.totalBlocked ? ` · заблокировано за сеанс: ${d.totalBlocked}` : '');
+    $('restart').classList.toggle('show', !!d.needsRestart);
+    if (d.memoryMb) {
+      $('memv').textContent = Math.round(d.memoryMb) + ' МБ';
+      $('membar').style.width = Math.min(100, d.memoryMb / 15) + '%';
+      $('memp').textContent = `${d.processes} процессов · ${d.tabs} вкладок (${d.sleeping} выгружено)`;
+    }
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    buildChoices();
+    send({ cmd: 'init', section: location.hash.slice(1) });
+    setInterval(() => { if (!document.hidden) send({ cmd: 'status' }); }, 2000);
+  });
+</script>
+</body></html>

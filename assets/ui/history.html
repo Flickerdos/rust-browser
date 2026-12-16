@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Журнал</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%237c6cff'/%3E%3Cpath d='M12 7v5l3 2' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<style>
+  .wrap { max-width: 820px; margin: 0 auto; padding: 32px 28px 80px; animation: rb-fade var(--mid) var(--ease); }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  header h1 { font-size: 22px; font-weight: 600; flex: 1; }
+  #q { width: 300px; }
+  h3 { font-size: 13px; color: var(--dim); font-weight: 600; margin: 22px 0 8px 4px; }
+  .day { background: var(--bg2); border-radius: 12px; border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); overflow: hidden; }
+  .v { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 8px 0 14px; transition: background var(--fast); }
+  .v + .v { border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); }
+  .v:hover { background: var(--bg3); }
+  .v time { color: var(--dim); font-size: 12px; width: 40px; font-variant-numeric: tabular-nums; }
+  .v img, .v .g { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+  .v .g { display: grid; place-items: center; font-size: 10px; color: #fff; font-weight: 600; }
+  .v .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .v .h { color: var(--dim); font-size: 12px; max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .v .icon-btn { width: 28px; height: 28px; opacity: 0; }
+  .v:hover .icon-btn { opacity: .8; }
+  .empty { text-align: center; color: var(--dim); padding: 60px 0; }
+</style></head>
+<body>
+<div class="wrap">
+  <header><h1>Журнал</h1><input class="input" id="q" placeholder="Поиск в журнале" spellcheck="false"><button class="btn danger" id="clear">Очистить</button></header>
+  <div id="list"></div>
+</div>
+<script>
+  const { send, icon, escapeHtml, hostOf, hueOf } = window.rb;
+  const $ = (id) => document.getElementById(id);
+  let all = [];
+  function render() {
+    const q = $('q').value.trim().toLowerCase();
+    const items = all.filter(v => !q || v.title.toLowerCase().includes(q) || v.url.toLowerCase().includes(q)).slice().reverse().slice(0, 1500);
+    if (!items.length) { $('list').innerHTML = `<div class="empty">${q ? 'Ничего не найдено' : 'Журнал пуст'}</div>`; return; }
+    const groups = new Map();
+    const today = new Date().toDateString(), yesterday = new Date(Date.now() - 864e5).toDateString();
+    for (const v of items) {
+      const d = new Date(v.time * 1000);
+      const key = d.toDateString() === today ? 'Сегодня' : d.toDateString() === yesterday ? 'Вчера'
+        : d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(v);
+    }
+    let html = '';
+    for (const [day, vs] of groups) {
+      html += `<h3>${escapeHtml(day)}</h3><div class="day">`;
+      for (const v of vs) {
+        const host = hostOf(v.url);
+        const time = new Date(v.time * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        html += `<div class="v" data-url="${escapeHtml(v.url)}" data-time="${v.time}"><time>${time}</time>
+          <span class="g" style="background:hsl(${hueOf(host)} 50% 42%)">${escapeHtml(host.charAt(0).toUpperCase())}</span>
+          <span class="t">${escapeHtml(v.title || v.url)}</span><span class="h">${escapeHtml(host)}</span>
+          <button class="icon-btn" title="Удалить из журнала">${icon('close')}</button></div>`;
+      }
+      html += '</div>';
+    }
+    $('list').innerHTML = html;
+  }
+  $('list').addEventListener('click', (e) => {
+    const row = e.target.closest('.v'); if (!row) return;
+    if (e.target.closest('.icon-btn')) { send({ cmd: 'removeVisit', url: row.dataset.url, time: +row.dataset.time }); all = all.filter(v => !(v.url === row.dataset.url && v.time === +row.dataset.time)); render(); }
+    else send({ cmd: 'navigate', url: row.dataset.url });
+  });
+  $('list').addEventListener('auxclick', (e) => { const row = e.target.closest('.v'); if (row && e.button === 1) send({ cmd: 'navigate', url: row.dataset.url, newTab: true }); });
+  $('q').addEventListener('input', render);
+  $('clear').onclick = () => { if (confirm('Очистить весь журнал?')) { send({ cmd: 'clearHistory' }); all = []; render(); } };
+  window.__init = (d) => { all = d.history || []; render(); };
+  document.addEventListener('DOMContentLoaded', () => send({ cmd: 'init' }));
+</script>
+</body></html>

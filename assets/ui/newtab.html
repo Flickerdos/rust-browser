@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Новая вкладка</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237c6cff'/%3E%3Cpath d='M7 12h10M12 7v10' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { background: var(--wallpaper), var(--bg); background-attachment: fixed; overflow: hidden auto; user-select: none; }
+  /* Аврора: мягкое цветное свечение позади всего на стартовой странице. */
+  body::before { content: ''; position: fixed; inset: -10%; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(42% 38% at 22% 18%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 70%),
+      radial-gradient(38% 34% at 80% 24%, color-mix(in srgb, #22d3ee 20%, transparent), transparent 72%),
+      radial-gradient(34% 32% at 58% 88%, color-mix(in srgb, #ec4899 14%, transparent), transparent 70%);
+    filter: blur(12px); opacity: .9; animation: rb-fade 900ms var(--ease); }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 15vh 24px 48px; animation: rb-fade var(--mid) var(--ease); }
+  #clock { font-size: 76px; font-weight: 250; letter-spacing: -3px; font-variant-numeric: tabular-nums; line-height: 1; animation: rb-rise .4s var(--ease);
+    background: linear-gradient(180deg, var(--fg) 35%, color-mix(in srgb, var(--accent) 75%, var(--fg)) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #date { margin: 8px 0 28px; color: var(--dim); font-size: 15px; animation: rb-rise .45s var(--ease); }
+  :root.noclock #clock, :root.noclock #date { display: none; }
+  :root.noclock main { padding-top: 22vh; }
+  form { width: min(640px, 100%); display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 8px 0 18px; border-radius: 18px;
+    background: color-mix(in srgb, var(--bg2) 78%, transparent); border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); backdrop-filter: blur(20px);
+    box-shadow: 0 14px 40px -18px rgba(0,0,0,.55), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent); transition: border-color var(--fast), box-shadow var(--mid); animation: rb-rise .5s var(--ease); }
+  form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 18px 44px -16px color-mix(in srgb, var(--accent) 55%, transparent); }
+  form svg { color: var(--dim); width: 20px; height: 20px; }
+  #q { flex: 1; height: 100%; border: none; outline: none; background: none; font-size: 16px; user-select: text; }
+  #q::placeholder { color: var(--dim); }
+  #engine { font-size: 12px; color: var(--dim); padding: 4px 10px; border-radius: 8px; background: var(--bg3); white-space: nowrap; }
+  #grid { width: min(760px, 100%); margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px; }
+  .tile { color: inherit; text-decoration: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px 12px; border-radius: 14px;
+    background: color-mix(in srgb, var(--bg2) 70%, transparent); border: 1px solid transparent; backdrop-filter: blur(10px);
+    transition: transform var(--mid) var(--ease), background var(--fast), border-color var(--fast); animation: rb-rise .5s var(--ease) both; }
+  .tile:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--bg3) 85%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .tile.drag { opacity: .4; }
+  .tile.over { border-color: var(--accent); }
+  .tile .fav { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--bg3); overflow: hidden; }
+  .tile .fav img { width: 28px; height: 28px; }
+  .tile .fav .g { width: 100%; height: 100%; display: grid; place-items: center; font-size: 20px; font-weight: 600; color: #fff; }
+  .tile .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+  .tile .rm { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; opacity: 0;
+    background: var(--bg3); transition: opacity var(--fast); }
+  .tile .rm svg { width: 12px; height: 12px; }
+  .tile:hover .rm { opacity: .85; }
+  .tile .rm:hover { opacity: 1; background: #ff6b6b; color: #fff; }
+  .tile.add .fav { background: transparent; border: 2px dashed var(--border); color: var(--dim); }
+  #dlg { position: fixed; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.35); animation: rb-fade var(--fast); }
+  #dlg.open { display: grid; }
+  #dlg form { flex-direction: column; align-items: stretch; height: auto; width: 360px; padding: 20px; gap: 12px; border-radius: 14px; animation: rb-pop var(--mid) var(--ease); }
+  #dlg h3 { font-size: 16px; font-weight: 600; }
+  #dlg .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  #gear { position: fixed; right: 16px; bottom: 16px; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--bg2) 80%, transparent); backdrop-filter: blur(10px); }
+</style></head>
+<body>
+<main>
+  <div id="clock"></div>
+  <div id="date"></div>
+  <form id="search" autocomplete="off">
+    <span data-icon="search"></span>
+    <input id="q" placeholder="Поиск в интернете или адрес" autofocus spellcheck="false">
+    <span id="engine"></span>
+  </form>
+  <div id="grid"></div>
+</main>
+<div id="dlg">
+  <form id="addform">
+    <h3>Новый сайт</h3>
+    <input class="input" id="aname" placeholder="Название">
+    <input class="input" id="aurl" placeholder="Адрес, например youtube.com" spellcheck="false">
+    <div class="row"><button type="button" class="btn" id="acancel">Отмена</button><button class="btn primary">Добавить</button></div>
+  </form>
+</div>
+<button class="icon-btn" id="gear" title="Настройки и оформление" data-icon="palette"></button>
+<script>
+  const { send, icon, escapeHtml, hostOf, hueOf } = window.rb;
+  const $ = (id) => document.getElementById(id);
+  let favorites = [];
+
+  function tick() {
+    const d = new Date();
+    $('clock').textContent = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const s = d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('date').textContent = s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  tick(); setInterval(tick, 1000 * 10);
+
+  $('search').addEventListener('submit', (e) => { e.preventDefault(); if ($('q').value.trim()) send({ cmd: 'navigate', url: $('q').value }); });
+  $('gear').onclick = () => send({ cmd: 'openSettings', section: 'appearance' });
+
+  function render() {
+    const g = $('grid');
+    g.innerHTML = '';
+    favorites.forEach((s, i) => {
+      const t = document.createElement('a');
+      t.className = 'tile';
+      t.href = s.url;
+      t.draggable = true;
+      t.style.animationDelay = (i * 25) + 'ms';
+      const host = hostOf(s.url);
+      t.innerHTML = `<span class="fav"></span><span class="name">${escapeHtml(s.title || host)}</span><span class="rm" title="Убрать">${icon('close')}</span>`;
+      const fav = t.querySelector('.fav');
+      const letter = () => { fav.innerHTML = `<span class="g" style="background:hsl(${hueOf(host)} 50% 42%)">${escapeHtml((s.title || host).charAt(0).toUpperCase())}</span>`; };
+      const img = new Image(28, 28);
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = letter;
+      img.src = s.favicon || ('https://' + new URL(s.url).host + '/favicon.ico');
+      fav.appendChild(img);
+      t.onclick = (e) => { e.preventDefault(); if (e.target.closest('.rm')) send({ cmd: 'removeFavorite', url: s.url }); else send({ cmd: 'navigate', url: s.url }); };
+      t.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); send({ cmd: 'navigate', url: s.url, newTab: true }); } };
+      t.ondragstart = (e) => { e.dataTransfer.setData('text/rb-index', i); t.classList.add('drag'); };
+      t.ondragend = () => t.classList.remove('drag');
+      t.ondragover = (e) => { e.preventDefault(); t.classList.add('over'); };
+      t.ondragleave = () => t.classList.remove('over');
+      t.ondrop = (e) => { e.preventDefault(); t.classList.remove('over'); const from = +e.dataTransfer.getData('text/rb-index'); if (!isNaN(from)) send({ cmd: 'moveFavorite', from, to: i }); };
+      g.appendChild(t);
+    });
+    const add = document.createElement('div');
+    add.className = 'tile add';
+    add.style.animationDelay = (favorites.length * 25) + 'ms';
+    add.innerHTML = `<span class="fav">${icon('plus')}</span><span class="name">Добавить</span>`;
+    add.onclick = () => { $('dlg').classList.add('open'); $('aname').value = ''; $('aurl').value = ''; $('aurl').focus(); };
+    g.appendChild(add);
+  }
+  $('acancel').onclick = () => $('dlg').classList.remove('open');
+  $('dlg').onclick = (e) => { if (e.target.id === 'dlg') $('dlg').classList.remove('open'); };
+  $('addform').addEventListener('submit', (e) => {
+    e.preventDefault();
+    let url = $('aurl').value.trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    send({ cmd: 'addFavorite', url, title: $('aname').value.trim() || hostOf(url) });
+    $('dlg').classList.remove('open');
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('dlg').classList.remove('open'); });
+
+  window.__init = (d) => {
+    favorites = d.favorites || [];
+    $('engine').textContent = d.engine;
+    document.documentElement.classList.toggle('noclock', !d.showClock);
+    render();
+  };
+  document.addEventListener('DOMContentLoaded', () => send({ cmd: 'init' }));
+</script>
+</body></html>
